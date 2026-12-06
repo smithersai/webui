@@ -52,6 +52,7 @@
   "files": [
     "bin.mjs",
     "src",
+    "skills",
     "SKILL.md",
     "SAFETY.md",
     "README.md"

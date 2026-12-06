@@ -33,13 +33,19 @@ A chrome-less browser window opens with the rendered plan. The MDX is the agent'
 npx smithers-webui --help
 ```
 
-### Install the agent skill (Claude Code, Codex, etc. — auto-detected)
+### Install the agent skill (Claude Code, Codex, Cursor, Antigravity)
+
+Install via the standard Skills CLI (discovers [`skills/smithers-webui/SKILL.md`](./skills/smithers-webui/SKILL.md)):
+
+```sh
+npx skills add smithersai/webui
+```
+
+Or use `incur`'s built-in skill sync to install into every detected agent's skills directory (e.g. `~/.claude/skills/smithers-webui/SKILL.md`):
 
 ```sh
 npx smithers-webui skills add
 ```
-
-This copies `SKILL.md` into each detected agent's skills directory (e.g. `~/.claude/skills/smithers-webui/SKILL.md`). The agent will reach for the skill the next time you ask it to render a plan, diff, decision gate, dashboard, etc.
 
 For project-scoped install (current directory only):
 
@@ -55,13 +61,44 @@ npm i -g smithers-webui
 
 After this `smithers-webui` is on `PATH`, so the agent invokes it directly instead of paying the `npx` startup tax on every render.
 
-### Register as an MCP server instead
+### Use as an MCP server (Claude Code, Codex, Cursor, Antigravity)
+
+`smithers-webui --mcp` exposes the CLI over stdio as a Model Context Protocol server (`incur`), exposing the `render` tool (`content`, `app`, `port`, `host`, `open`, `browser`, `windowSize`, `title`). Note that over MCP stdio, pass MDX file paths via `content`; for zero-temp-file stdin piping, use the Agent Skill (`smithers-webui render << 'MDX'`).
+
+Auto-register with supported agents:
 
 ```sh
 npx smithers-webui mcp add
+# Target a specific agent or scope:
+npx smithers-webui mcp add --agent claude-code
+npx smithers-webui mcp add --agent cursor --no-global
 ```
 
-Registers the CLI as an MCP server for Claude Code, Cursor, Amp. The `render` command becomes a callable tool with MDX content as a parameter.
+Or configure your client manually:
+
+- **Claude Code** (`claude mcp add`):
+  ```sh
+  claude mcp add smithers-webui -- npx -y smithers-webui --mcp
+  ```
+- **Codex CLI** (`~/.codex/config.toml`):
+  ```toml
+  [mcp_servers.smithers-webui]
+  command = "npx"
+  args = ["-y", "smithers-webui", "--mcp"]
+  ```
+- **Cursor** (`.cursor/mcp.json`) / **Antigravity** (`mcp_config.json`):
+  ```json
+  {
+    "mcpServers": {
+      "smithers-webui": {
+        "command": "npx",
+        "args": ["-y", "smithers-webui", "--mcp"]
+      }
+    }
+  }
+  ```
+
+If you installed globally (`npm i -g smithers-webui`), replace `"command": "npx", "args": ["-y", "smithers-webui", "--mcp"]` with `"command": "smithers-webui", "args": ["--mcp"]`.
 
 ## CLI & exports
 
