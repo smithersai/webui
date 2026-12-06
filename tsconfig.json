@@ -17,5 +17,5 @@
     "noEmit": true,
     "types": ["bun", "vitest/globals"]
   },
-  "include": ["src", "test", "examples", "vitest.config.ts"]
+  "include": ["src", "test", "examples", "bench", "fuzz", "vitest.config.ts"]
 }

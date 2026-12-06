@@ -1,10 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import { renderEvents } from './render.ts'
+import type { RenderEvent } from './types.ts'
 import { writeFile, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const hasBun = typeof (globalThis as any).Bun !== 'undefined'
+
+async function tokenOf(url: string): Promise<string> {
+  const html = await (await fetch(url)).text()
+  return /name="smithers-token" content="([0-9a-f]+)"/.exec(html)![1]!
+}
+
+const send = (url: string, token: string, name: string, payload?: unknown) =>
+  fetch(`${url}/__signal__`, {
+    method: 'POST',
+    headers: { 'x-smithers-token': token },
+    body: JSON.stringify({ name, payload }),
+  })
 
 describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
   it('yields served first, then closed when timed out, in order', async () => {
@@ -43,5 +56,180 @@ describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
 
     expect(events.find((e) => e.event === 'opened')).toBeUndefined()
     expect(events.find((e) => e.event === 'open_failed')).toBeUndefined()
+  })
+
+  it('renders stdin content without touching disk', async () => {
+    const events: RenderEvent[] = []
+    for await (const e of renderEvents({ stdin: '# piped\n', open: false, closeAfterMs: 50 })) events.push(e)
+    expect(events.map((e) => e.event)).toEqual(['served', 'closed'])
+  })
+
+  it('streams signals as they arrive, in order', async () => {
+    const events: RenderEvent[] = []
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 400 })) {
+      events.push(e)
+      if (e.event === 'served') {
+        const token = await tokenOf(e.url)
+        for (let i = 0; i < 5; i++) await send(e.url, token, 'pick', i)
+      }
+    }
+    expect(events.filter((e) => e.event === 'signal')).toEqual(
+      Array.from({ length: 5 }, (_, i) => ({ event: 'signal', name: 'pick', payload: i })),
+    )
+    expect(events.at(-1)).toEqual({ event: 'closed', reason: 'timeout' })
+  })
+
+  // Regression: a signal that arrived while the consumer was still handling an
+  // earlier event lost the race against a session end that also happened in
+  // that window, and was silently dropped. On the old loop this yields only
+  // `closed` after the first signal.
+  it('yields every accepted signal before closed, even when the close already fired', async () => {
+    const gen = renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 150 })
+    const served = (await gen.next()).value as Extract<RenderEvent, { event: 'served' }>
+    const token = await tokenOf(served.url)
+
+    expect((await send(served.url, token, 'approve', 0)).status).toBe(200)
+    // The consumer now holds signal 0 and has not asked for the next event.
+    expect((await gen.next()).value).toEqual({ event: 'signal', name: 'approve', payload: 0 })
+    for (let i = 1; i < 5; i++) expect((await send(served.url, token, 'approve', i)).status).toBe(200)
+    await new Promise((r) => setTimeout(r, 300))
+
+    const rest: RenderEvent[] = []
+    for await (const e of gen) rest.push(e)
+    expect(rest).toEqual([
+      ...Array.from({ length: 4 }, (_, i) => ({ event: 'signal', name: 'approve', payload: i + 1 })),
+      { event: 'closed', reason: 'timeout' },
+    ])
+  })
+
+  it('closes with reason window when the last liveness socket disconnects', async () => {
+    const events: RenderEvent[] = []
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 5000 })) {
+      events.push(e)
+      if (e.event === 'served') {
+        const token = await tokenOf(e.url)
+        const ws = new WebSocket(`${e.url.replace('http', 'ws')}/__live__?t=${token}`)
+        await new Promise((r) => ws.addEventListener('open', r))
+        await send(e.url, token, 'approve', { plan: 'A' })
+        ws.close()
+      }
+    }
+    expect(events.map((e) => e.event)).toEqual(['served', 'signal', 'closed'])
+    expect(events.at(-1)).toEqual({ event: 'closed', reason: 'window' })
+  })
+
+  it('closes with reason signal when aborted', async () => {
+    const abort = new AbortController()
+    const events: RenderEvent[] = []
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, abort: abort.signal })) {
+      events.push(e)
+      if (e.event === 'served') setTimeout(() => abort.abort(), 20)
+    }
+    expect(events.at(-1)).toEqual({ event: 'closed', reason: 'signal' })
+  })
+
+  it('closes immediately when the abort signal is already aborted', async () => {
+    const events: RenderEvent[] = []
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, abort: AbortSignal.abort() })) events.push(e)
+    expect(events.map((e) => e.event)).toEqual(['served', 'closed'])
+  })
+
+  it('reports open_failed when the browser binary cannot be spawned', async () => {
+    const original = Bun.spawn
+    ;(Bun as any).spawn = () => {
+      throw new Error('ENOENT: browser missing')
+    }
+    try {
+      const events: RenderEvent[] = []
+      for await (const e of renderEvents({ stdin: '# x\n', closeAfterMs: 50 })) events.push(e)
+      expect(events[1]).toEqual({ event: 'open_failed', error: 'ENOENT: browser missing' })
+      expect(events.at(-1)).toEqual({ event: 'closed', reason: 'timeout' })
+    } finally {
+      ;(Bun as any).spawn = original
+    }
+  })
+
+  it('reports opened with the resolved browser command', async () => {
+    const original = Bun.spawn
+    const calls: string[][] = []
+    ;(Bun as any).spawn = (cmd: string[]) => {
+      calls.push(cmd)
+      return { unref() {} }
+    }
+    try {
+      const events: RenderEvent[] = []
+      for await (const e of renderEvents({ stdin: '# x\n', browser: 'default', closeAfterMs: 50 })) events.push(e)
+      const served = events[0] as Extract<RenderEvent, { event: 'served' }>
+      expect(events[1]).toMatchObject({ event: 'opened' })
+      expect(calls).toHaveLength(1)
+      expect(calls[0]!.at(-1)).toBe(served.url)
+    } finally {
+      ;(Bun as any).spawn = original
+    }
+  })
+
+  // Regression: a consumer that stopped iterating left the server listening.
+  it('stops the server when the consumer returns early', async () => {
+    const gen = renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 60_000 })
+    const served = (await gen.next()).value as Extract<RenderEvent, { event: 'served' }>
+    expect((await fetch(served.url)).status).toBe(200)
+    await gen.return(undefined)
+    await expect(fetch(served.url)).rejects.toThrow()
+  })
+
+  it('stops the server when the consumer breaks out mid-stream', async () => {
+    let url = ''
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 60_000 })) {
+      if (e.event !== 'served') continue
+      url = e.url
+      await send(url, await tokenOf(url), 'approve')
+      break
+    }
+    await expect(fetch(url)).rejects.toThrow()
+  })
+
+  it('removes its abort listener when the stream ends for another reason', async () => {
+    const abort = new AbortController()
+    let removed = 0
+    const original = abort.signal.removeEventListener.bind(abort.signal)
+    abort.signal.removeEventListener = (...args: Parameters<typeof original>) => {
+      removed += 1
+      return original(...args)
+    }
+    for await (const _ of renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 30, abort: abort.signal })) void _
+    expect(removed).toBe(1)
+  })
+
+  // Regression: when a signal and the end were both ready, the loop always
+  // took the signal, so a page that kept signaling postponed shutdown forever.
+  it('ends promptly on abort even while signals keep arriving', async () => {
+    const abort = new AbortController()
+    const events: RenderEvent[] = []
+    let url = ''
+    let token = ''
+    let posted = 0
+    const post = async () => {
+      if (posted >= 40) return
+      posted += 1
+      await send(url, token, 'again', posted).catch(() => undefined)
+    }
+    for await (const e of renderEvents({ stdin: '# x\n', open: false, abort: abort.signal, closeAfterMs: 20_000 })) {
+      events.push(e)
+      if (e.event === 'served') {
+        url = e.url
+        token = await tokenOf(url)
+        await post()
+      }
+      if (e.event === 'signal') {
+        await post()
+        abort.abort()
+      }
+    }
+    expect(events.at(-1)).toEqual({ event: 'closed', reason: 'signal' })
+    expect(events.filter((e) => e.event === 'signal').length).toBeLessThan(5)
+  })
+
+  it('rejects when there is no content', async () => {
+    await expect(renderEvents({ open: false }).next()).rejects.toThrow(/No content provided/)
   })
 })

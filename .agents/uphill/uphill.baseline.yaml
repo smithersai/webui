@@ -1,0 +1,51 @@
+# Each measurement's `baseline`, the size, count, or check `uphill --update` accepted, and its
+# `target`. Edit a target here, and each run reports what changed since the baseline.
+
+safety:
+  safety-audit-drift: { baseline: pass }
+  audit-proved-share: { baseline: 55.2, target: 60 }
+  no-dynamic-code:
+    "*": { baseline: pass }
+  any-count: { baseline: 0, target: 0 }
+
+verification:
+  lean-no-sorry:
+    "*": { baseline: pass }
+  lean-theorems: { baseline: 145, target: 150 }
+  smt-proofs: { baseline: 53, target: 60 }
+  smt-source-pins: { baseline: 25, target: 30 }
+  tested-modules: { baseline: 100, target: 100 }
+  test-cases: { baseline: 149, target: 150 }
+  fuzz-targets: { baseline: 3, target: 4 }
+
+style:
+  file-lines:
+    "*": { target: 300 }
+    src/bin.ts: { baseline: 109 }
+    src/browser.ts: { baseline: 71 }
+    src/bundle.ts: { baseline: 89 }
+    src/index.ts: { baseline: 35 }
+    src/liveness.ts: { baseline: 22 }
+    src/render.ts: { baseline: 104 }
+    src/route.ts: { baseline: 86 }
+    src/runtime/index.ts: { baseline: 23 }
+    src/runtime/ui/Badge.tsx: { baseline: 20 }
+    src/runtime/ui/Button.tsx: { baseline: 23 }
+    src/runtime/ui/Card.tsx: { baseline: 14 }
+    src/runtime/ui/index.ts: { baseline: 4 }
+    src/security.ts: { baseline: 188 }
+    src/server.ts: { baseline: 252 }
+    src/shell.ts: { baseline: 132 }
+    src/signals.ts: { baseline: 61 }
+    src/types.ts: { baseline: 56 }
+  line-length:
+    "*": { baseline: pass }
+  no-todo-markers:
+    "*": { baseline: pass }
+  jsdoc-coverage: { baseline: 100, target: 100 }
+  no-interface-or-enum:
+    "*": { baseline: pass }
+
+documentation:
+  broken-links:
+    "*": { baseline: pass }

@@ -1,3 +1,4 @@
+import { parseWindowSize } from './security.ts'
 import type { BrowserChoice, Platform } from './types.ts'
 
 /**
@@ -5,6 +6,7 @@ import type { BrowserChoice, Platform } from './types.ts'
  *
  * App mode = browser window with no tab bar / address bar (Chrome's `--app=URL`).
  * Falls back to a plain "open URL in default browser" when app mode isn't available.
+ * A `windowSize` that is not a valid `WxH` (see `parseWindowSize`) falls back to `1100x800`.
  */
 export function resolveBrowserCommand(opts: {
   browser: BrowserChoice
@@ -13,7 +15,7 @@ export function resolveBrowserCommand(opts: {
   windowSize: string
 }): string[] {
   const { browser, platform, url, windowSize } = opts
-  const [w, h] = windowSize.split('x')
+  const { w, h } = parseWindowSize(windowSize) ?? { w: 1100, h: 800 }
   const sizeFlag = `--window-size=${w},${h}`
 
   // app-mode capable browsers (Chromium-family)

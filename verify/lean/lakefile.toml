@@ -1,0 +1,14 @@
+name = "WebuiVerify"
+defaultTargets = ["WebuiVerify", "webui-lean-ref"]
+
+# Machine-checked models of smithers-webui's pure security core (src/security.ts,
+# src/route.ts, src/liveness.ts, src/signals.ts). Core Lean only: no Mathlib.
+[[lean_lib]]
+name = "WebuiVerify"
+
+# Streaming differential-fuzz oracle: `lake exe webui-lean-ref`.
+# `fuzz/differential.ts` pipes vectors through it and compares every answer
+# with the TypeScript implementation.
+[[lean_exe]]
+name = "webui-lean-ref"
+root = "Main"

@@ -93,4 +93,47 @@ describe('resolveBrowserCommand', () => {
       expect(cmd).toContain('start')
     })
   })
+
+  describe('window size', () => {
+    const size = (windowSize: string) =>
+      resolveBrowserCommand({ browser: 'chrome', platform: 'linux', url: 'http://127.0.0.1:1', windowSize })[2]
+
+    it('falls back to 1100x800 when the size is malformed', () => {
+      for (const bad of ['abc', '900', '900x', '1x1', '900x700 --remote-debugging-port=9222', '99999x99999'])
+        expect(size(bad)).toBe('--window-size=1100,800')
+    })
+
+    it('never emits more than three arguments for a chromium browser', () => {
+      const cmd = resolveBrowserCommand({
+        browser: 'chrome',
+        platform: 'linux',
+        url: 'http://127.0.0.1:1',
+        windowSize: '900x700,--no-sandbox',
+      })
+      expect(cmd).toEqual(['google-chrome', '--app=http://127.0.0.1:1', '--window-size=1100,800'])
+    })
+  })
+
+  describe('unknown platform', () => {
+    it('falls back to xdg-open', () => {
+      const cmd = resolveBrowserCommand({
+        browser: 'chrome',
+        platform: 'freebsd' as any,
+        url: 'http://localhost:3000',
+        windowSize: '1100x800',
+      })
+      expect(cmd).toEqual(['xdg-open', 'http://localhost:3000'])
+    })
+  })
+
+  describe('firefox and chromium on every platform', () => {
+    it('resolves a binary for each browser/platform pair', () => {
+      for (const platform of ['darwin', 'linux', 'win32'] as const)
+        for (const browser of ['chrome', 'edge', 'brave', 'firefox'] as const) {
+          const cmd = resolveBrowserCommand({ browser, platform, url: 'http://localhost:3000', windowSize: '1100x800' })
+          expect(cmd.length).toBe(3)
+          expect(cmd.join(' ')).toContain('http://localhost:3000')
+        }
+    })
+  })
 })

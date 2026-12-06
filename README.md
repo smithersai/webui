@@ -70,7 +70,21 @@ Registers the CLI as an MCP server for Claude Code, Cursor, Amp. The `render` co
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.
 - **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`).
 - **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream.
-- **Library exports (`smithers-webui`):** `renderEvents`, `startServer`, `resolveBrowserCommand`, `compileMdx`, `extractTitle`.
+- **Library exports (`smithers-webui`):** `renderEvents`, `startServer`, `resolveBrowserCommand`, `compileMdx`, `extractTitle`, plus the pure security core the server is built from: `classifyRoute`, `parseIndex`, `authorize`, `livenessStep`, `createSignalQueue`, `escapeHtml`, `createToken`, `tokensEqual`, `isAllowedHost`, `isAllowedOrigin`, `displayHost`, `isValidBindHost`, `parseWindowSize`, `normalizeSignalName`, and `LIMITS`.
+
+`render` ends with `closed` and a `reason`: `window` (the last window closed), `signal` (SIGINT or SIGTERM), or `timeout`. Every signal the server accepted is emitted before `closed`.
+
+## Security model
+
+The server binds `127.0.0.1` by default and treats every other page in the user's browser as hostile. Full audit: [SAFETY.md](./SAFETY.md).
+
+| Request | Must present | Otherwise |
+| --- | --- | --- |
+| Any route | A `Host` header that is `localhost`, an IP literal, or the bind host, on the bound port | `403 bad_host` |
+| `POST /__signal__`, `GET /__live__` | The per-session token from the page, and no cross-site `Origin` | `403 bad_origin` or `403 bad_token` |
+| `POST /__signal__` | A JSON body of at most 1 MiB | `400` or `413` |
+
+A request path can select only the shell, three fixed modules, the layout, or `/__mdx__/<n>.js` for a compiled document. No path reaches the filesystem. MDX itself is trusted code: it is the agent's message and runs in the page.
 
 ## How `smithers-webui` fits in the Smithers stack
 
@@ -83,6 +97,60 @@ Registers the CLI as an MCP server for Claude Code, Cursor, Amp. The `render` co
 | **[`zmux`](https://github.com/smithersai/zmux)** & **[`claude-p`](https://github.com/smithersai/claude-p)** | PTY multiplexer and headless Claude Code runner | Companion agent-runtime primitives for terminal and Claude execution. |
 | **[`dangerouslyusebrowser`](https://github.com/smithersai/dangerouslyusebrowser)** | Native Chromium fork and `incur` MCP for autonomous browser automation | Deep Chromium control for agents operating web apps, whereas `smithers-webui` renders ephemeral React + MDX UIs from the agent to the human. |
 
+## Verification, testing, safety audit & benchmarks
+
+Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux container (Bun 1.4.4, Lean 4.35.0, Z3 4.8.12). Nothing is skipped and any failure fails the run.
+
+| Gate | What it checks | Result |
+| --- | --- | --- |
+| Tests | Vitest under Bun: unit, server integration, CLI end to end | 149 passed, 0 failed, 0 skipped, in 12 files |
+| Lean 4 | [verify/lean](./verify/lean/README.md): proofs about escaping, the token compare, the `Host` and `Origin` gate, routing, liveness, the signal queue, window sizes, and the composed session gate | 145 theorems in 9 modules, 0 `sorry`, 0 warnings, standard axioms only |
+| SMT (Z3) | [verify/smt](./verify/smt/README.md): bit-precise claims, each with a vacuity check, tied to the source by hash pins | 53 proofs `unsat`, 41 vacuity checks `sat`, 25 source pins verified, 4 negative controls `sat` |
+| Safety audit | [SAFETY.md](./SAFETY.md) registry versus `src/`, by `scripts/check-safety-audit.py` | 29 entries cover 29 sites (84 operations in 17 files), 0 drift: 13 `[FV]`, 3 `[FUZZ]`, 13 `[TEST]`, 0 `[ARG]` |
+| Differential fuzz | [fuzz/differential.ts](./fuzz/README.md): TypeScript versus the Lean oracle | 1,300,000 vectors over 13 functions, 0 mismatches |
+| Protocol fuzz | `fuzz/protocol.ts`: forged and malformed HTTP and WebSocket traffic against a live server | 60,014 requests, 0 failures (2,932 signals accepted, 1,374 authorized upgrades) |
+| MDX fuzz | `fuzz/mdx.ts`: adversarial documents through compile, title, shell, and startup | 10,006 documents, 0 failures |
+| Benchmarks | [bench/run.ts](./bench/README.md): interleaved rounds, parity-checked | 8 benchmarks, 61,290 parity checks, 0 mismatches |
+
+The SMT suite fails closed: a changed pin, a changed pinned function, a stale proof file, or a missing solver each exit non-zero, and `scripts/gates.sh` confirms a mutated pin is rejected.
+
+### Benchmarks
+
+Bun 1.4.4 on linux/x64, 4 CPUs, 10 interleaved rounds, nearest-rank percentiles.
+
+| Benchmark | Samples | Median | p95 | p99 | IQR | Parity checks | Mismatches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `compile-mdx-small` | 200 | 1.59 ms | 3.12 ms | 3.54 ms | 501.54 µs | 200 | 0 |
+| `compile-mdx-large` | 20 | 160.80 ms | 172.53 ms | 175.49 ms | 17.50 ms | 20 | 0 |
+| `shell-render` | 200 | 81.91 µs | 130.43 µs | 145.03 µs | 20.67 µs | 20,000 | 0 |
+| `route-authorize` | 200 | 25.11 µs | 33.80 µs | 43.41 µs | 5.26 µs | 40,000 | 0 |
+| `server-startup-cold` | 50 | 2.97 ms | 5.65 ms | 6.46 ms | 1.43 ms | 50 | 0 |
+| `http-get-shell-warm` | 500 | 71.39 µs | 108.55 µs | 135.74 µs | 20.56 µs | 500 | 0 |
+| `signal-roundtrip` | 500 | 91.86 µs | 141.40 µs | 192.44 µs | 31.71 µs | 500 | 0 |
+| `cli-cold-start` | 20 | 135.99 ms | 144.71 ms | 147.95 ms | 10.37 ms | 20 | 0 |
+
+Each timing is per operation. One `route-authorize` operation is the full request gate over a 32-request corpus. A benchmark reports no time unless every sample's output matched its independently computed expectation.
+
+### Bugs found and fixed by this work
+
+The first ten were observed against the previous code in a container before the fix; the last three follow from its source. Each has a regression test or a gate.
+
+| Bug | Found by | Fix |
+| --- | --- | --- |
+| Any web page could forge `signal('approve')`: `POST /__signal__` needed no credential | Audit | Session token, `Origin` check, `Host` check |
+| Any web page could end the session by opening and closing `/__live__` | Audit | Same gate on the WebSocket handshake |
+| DNS rebinding could read the rendered content | Audit | `Host` allowlist on every route |
+| The approval UI could be framed by another site | Audit | `frame-ancestors 'none'`, `X-Frame-Options: DENY` |
+| A signal that arrived while the consumer was handling an earlier event was dropped if the session ended in that window | Audit | Queue drained before `closed` |
+| Malformed JSON on `/__signal__` answered `500`; signal names and the queue were unbounded | Audit | `400`, 1 MiB body cap, 256-unit name cap, 1024-entry queue |
+| `extractTitle` backtracked quadratically on a long run of spaces, and took a title from the line after an empty `#` | Audit | Linear single-pass scan |
+| MDX declaring a name in two blocks compiled to a module the browser refused, leaving a blank window | MDX fuzz | Compiled output is parsed at startup |
+| `--host ::1` printed an unparseable URL; `--window-size` and `--host` reached the browser command line unvalidated | Audit | `displayHost`, `parseWindowSize`, `isValidBindHost` |
+| The Bun integration tests were skipped by `bun run test:run` (Vitest ran under Node) | Baseline run | Tests run with `bun --bun`; the gate fails on any skip |
+| SIGINT and SIGTERM killed the process without a `closed` event | Audit | Abort signal wired to both; `closed` with `reason: "signal"` |
+| A consumer that stopped iterating `renderEvents` left the server listening | Independent review | `finally` stops the server and releases the timer and abort listener |
+| A `#` line inside a fenced code block became the window title | Independent review | `extractTitle` skips fenced blocks |
+
 ## Development
 
 Requires Bun `>= 1.3.0` (and Node `>= 22` for `npx` / release scripts).
@@ -90,8 +158,19 @@ Requires Bun `>= 1.3.0` (and Node `>= 22` for `npx` / release scripts).
 ```sh
 bun install
 bun run check:types   # tsc --noEmit
-bun run test:run      # vitest run
+bun run test:run      # vitest run, under Bun
 bun run example:plan  # render examples/plan/plan.mdx
+```
+
+Verification needs `python3`, `z3`, and Lean 4 (`elan`) as well:
+
+```sh
+bun run check:safety  # SAFETY.md zero-drift audit
+bun run verify:smt    # pinned SMT suite
+bun run verify:lean   # Lean proofs, oracle, axiom audit
+bun run fuzz          # differential, protocol, and MDX fuzzers
+bun run bench         # benchmarks with the parity gate
+bun run gates         # all of the above, plus types and tests
 ```
 
 ## Some notes

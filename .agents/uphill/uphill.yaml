@@ -1,0 +1,98 @@
+# .agents/uphill/uphill.yaml — Continuous metrics and hill climbing for smithersai/webui.
+# Scripts run from the repository root and append metric lines to $UPHILL_METRICS.
+
+safety:
+  title: Safety
+  description: Trust-boundary discipline in the render server, from SAFETY.md and AGENTS.md.
+  run: bun .agents/uphill/metrics/metrics.ts safety
+  # scripts/check-safety-audit.py must report zero drift between src/ and SAFETY.md.
+  safety-audit-drift:
+    description: Keep SAFETY.md in step with src/. Every security-relevant operation has a registry row with a matching signature.
+    weight: 3
+  # Share (%) of SAFETY.md registry rows backed by a proof or a fuzz target rather than a test or an argument.
+  audit-proved-share:
+    description: Back SAFETY.md registry rows with a Lean theorem, an SMT proof, or a fuzz target instead of a test or a written argument.
+    better: higher
+    poor: 25
+    weight: 2
+  # Production files must not evaluate strings as code or write raw HTML.
+  no-dynamic-code:
+    description: Never use eval, new Function, innerHTML, outerHTML, document.write, or dangerouslySetInnerHTML in production src/.
+    weight: 2
+  # Count of `any` in production src/ (casts and annotations). Strict TypeScript is the first line of defense.
+  any-count:
+    description: Remove `any` from production src/. Narrow unknown input with type guards instead.
+    poor: 12
+
+verification:
+  title: Verification & Tests
+  description: Lean 4 proofs, pinned SMT proofs, fuzz targets, and unit and integration tests.
+  run: bun .agents/uphill/metrics/metrics.ts verification
+  # Every Lean file in verify/lean/ must be free of sorry, admit, and axiom declarations.
+  lean-no-sorry:
+    description: Never commit sorry, admit, or axiom in verify/lean/**/*.lean. Close every proof.
+    weight: 3
+  # Count of Lean theorems in verify/lean/.
+  lean-theorems:
+    description: Add Lean 4 theorems in verify/lean/ for each pure function on a trust boundary.
+    better: higher
+    poor: 40
+  # Count of SMT-LIB2 proofs in verify/smt/proofs/ (vacuity companions excluded).
+  smt-proofs:
+    description: Add pinned SMT-LIB2 proofs in verify/smt/proofs/ for bit-precise claims about src/.
+    better: higher
+    poor: 15
+  # Count of production functions and constants whose source text is pinned in verify/smt/model_pins.json.
+  smt-source-pins:
+    description: Pin the source of every function an SMT model describes in verify/smt/model_pins.json.
+    better: higher
+    poor: 8
+  # Share (%) of production modules in src/ with a sibling *.test.ts.
+  tested-modules:
+    description: Give every production module in src/ a sibling *.test.ts (AGENTS.md "Tests live next to source").
+    better: higher
+    poor: 50
+    weight: 2
+  # Count of test cases (`it(`) across src/**/*.test.ts.
+  test-cases:
+    description: Add unit and integration tests next to the source they cover.
+    better: higher
+    poor: 30
+  # Count of fuzz targets in fuzz/.
+  fuzz-targets:
+    description: Add a seeded fuzz target in fuzz/ for each parser or protocol surface.
+    better: higher
+    poor: 1
+
+style:
+  title: Style & Footprint
+  description: AGENTS.md conventions and file size limits that keep the server auditable.
+  run: bun .agents/uphill/metrics/metrics.ts style
+  # Lines per production file. The server is small; a file over 300 lines is doing too much.
+  file-lines:
+    description: Keep production files in src/ focused. Split a file before it passes 300 lines.
+    poor: 600
+  # Lines at most 120 columns in production src/.
+  line-length:
+    description: Keep production lines in src/ at or below 120 characters.
+  # No TODO, FIXME, XXX, or HACK markers in production src/.
+  no-todo-markers:
+    description: Resolve TODO, FIXME, XXX, and HACK markers in production src/ instead of deferring work.
+  # Share (%) of exported declarations in production src/ with a JSDoc block.
+  jsdoc-coverage:
+    description: Put a JSDoc block on every public export in src/ (AGENTS.md "JSDoc on every public export").
+    better: higher
+    poor: 60
+    weight: 2
+  # AGENTS.md: `type` over `interface`, no `enum`.
+  no-interface-or-enum:
+    description: Use `type` instead of `interface` and `as const` objects instead of `enum` in src/.
+
+documentation:
+  title: Documentation
+  description: Link integrity across the Markdown files that are the project's contract.
+  run: bun .agents/uphill/metrics/metrics.ts documentation
+  # Every relative link in a tracked Markdown file must point at a file that exists.
+  broken-links:
+    description: Fix broken relative links in README.md, SAFETY.md, SKILL.md, AGENTS.md, and the README files under verify/, bench/, and fuzz/.
+    weight: 2

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Types, tests, safety audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run check:types
+
+      - name: Tests (none may be skipped)
+        run: |
+          NO_COLOR=1 bun --bun vitest run --reporter=default --reporter=json --outputFile=vitest-report.json
+          bun -e '
+          const r = JSON.parse(await Bun.file("vitest-report.json").text())
+          const skipped = r.numPendingTests + r.numTodoTests
+          console.log(`tests: ${r.numPassedTests} passed, ${r.numFailedTests} failed, ${skipped} skipped`)
+          if (r.numFailedTests !== 0 || skipped !== 0) process.exit(1)
+          '
+
+      - name: Safety audit (zero drift)
+        run: |
+          python3 scripts/check-safety-audit.py --self-test
+          python3 scripts/check-safety-audit.py --stats
+
+      - name: Benchmarks (quick, 0-tolerance parity gate)
+        run: |
+          bun bench/run.ts --quick
+          bun bench/run.ts --self-test

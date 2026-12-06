@@ -12,11 +12,8 @@ const variants = {
   neutral: 'bg-slate-100 text-slate-700',
 }
 
+/** A small status pill. `variant` picks the color: `info`, `success`, `warn`, `error`, or `neutral` (default). */
 export function Badge({ variant = 'neutral', className = '', ...rest }: BadgeProps) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variants[variant]} ${className}`}
-      {...rest}
-    />
-  )
+  const base = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+  return <span className={`${base} ${variants[variant]} ${className}`} {...rest} />
 }

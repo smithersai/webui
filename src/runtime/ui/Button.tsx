@@ -13,6 +13,7 @@ const variants = {
     'bg-transparent text-slate-900 hover:bg-slate-100 focus-visible:ring-slate-200',
 }
 
+/** A button. `variant` is `primary` (default), `secondary`, or `ghost`. Other props go to `<button>`. */
 export function Button({ variant = 'primary', className = '', ...rest }: ButtonProps) {
   const base =
     'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ' +

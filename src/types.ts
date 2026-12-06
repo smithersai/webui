@@ -8,7 +8,10 @@
 export type RenderOptions = {
   /** Inline MDX source — typically read from stdin. Rendered first when both `stdin` and `content` are given. */
   stdin?: string | undefined
-  /** Zero or more MDX file paths. The first source (stdin or path) is the "primary" — its first `# heading` becomes the window title. */
+  /**
+   * Zero or more MDX file paths. The first source (stdin or path) is the "primary" — its first
+   * `# heading` becomes the window title.
+   */
   content?: string[] | undefined
   /** Optional path to a `.tsx` component used as the layout/shell. */
   app?: string | undefined
@@ -28,8 +31,14 @@ export type RenderOptions = {
    * For tests / programmatic use: forcibly close the server after N ms. Not exposed via CLI.
    */
   closeAfterMs?: number | undefined
+  /**
+   * Abort to shut the server down; the stream ends with `closed` / `reason: 'signal'`.
+   * The CLI wires SIGINT and SIGTERM to it.
+   */
+  abort?: AbortSignal | undefined
 }
 
+/** Which browser `render` opens. `default` lets the OS pick. */
 export type BrowserChoice = 'chrome' | 'edge' | 'brave' | 'firefox' | 'default'
 
 /**
@@ -42,4 +51,5 @@ export type RenderEvent =
   | { event: 'signal'; name: string; payload: unknown }
   | { event: 'closed'; reason: 'window' | 'signal' | 'timeout' }
 
+/** The operating systems `resolveBrowserCommand` knows binaries for. */
 export type Platform = 'darwin' | 'linux' | 'win32'

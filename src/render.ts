@@ -10,6 +10,10 @@ import type { RenderEvent, RenderOptions, Platform } from './types.ts'
  *   2. `opened` or `open_failed` — browser launch attempted (unless `--no-open`)
  *   3. `signal` events — zero or more, as the user interacts
  *   4. `closed` — window/server shut down
+ *
+ * Every signal the server accepted is yielded before `closed`, including ones
+ * that arrive in the same instant the window closes. If the consumer stops
+ * iterating early, the server is stopped all the same.
  */
 export async function* renderEvents(opts: RenderOptions): AsyncGenerator<RenderEvent> {
   const host = opts.host ?? '127.0.0.1'
@@ -27,59 +31,73 @@ export async function* renderEvents(opts: RenderOptions): AsyncGenerator<RenderE
     title: opts.title,
   })
 
-  yield { event: 'served', url: server.url, port: server.port }
+  type Reason = 'window' | 'signal' | 'timeout'
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
+  let stopped = false
 
-  let closeReason: 'window' | 'signal' | 'timeout' = 'window'
+  // Everything after startup runs under `finally`, so a consumer that stops
+  // iterating early (`return()`, `break`, a thrown error) still gets the
+  // listener closed, the timer cleared, and the abort handler removed.
+  try {
+    yield { event: 'served', url: server.url, port: server.port }
 
-  if (open) {
-    const cmd = resolveBrowserCommand({
-      browser,
-      platform: process.platform as Platform,
-      url: server.url,
-      windowSize,
-    })
-    try {
-      if (typeof Bun !== 'undefined') {
-        Bun.spawn(cmd, { stdout: 'ignore', stderr: 'ignore' })
-      } else {
-        const { spawn } = await import('node:child_process')
-        spawn(cmd[0]!, cmd.slice(1), { stdio: 'ignore', detached: true }).unref()
+    if (open) {
+      const cmd = resolveBrowserCommand({
+        browser,
+        platform: process.platform as Platform,
+        url: server.url,
+        windowSize,
+      })
+      try {
+        if (typeof Bun !== 'undefined') {
+          Bun.spawn(cmd, { stdout: 'ignore', stderr: 'ignore' }).unref()
+        } else {
+          const { spawn } = await import('node:child_process')
+          spawn(cmd[0]!, cmd.slice(1), { stdio: 'ignore', detached: true }).unref()
+        }
+        yield { event: 'opened', browser: cmd[0] ?? browser }
+      } catch (err) {
+        yield { event: 'open_failed', error: err instanceof Error ? err.message : String(err) }
       }
-      yield { event: 'opened', browser: cmd[0] ?? browser }
-    } catch (err) {
-      yield { event: 'open_failed', error: err instanceof Error ? err.message : String(err) }
     }
-  }
 
-  // Race: window close, optional timeout, signal stream
-  const timeoutPromise = opts.closeAfterMs
-    ? new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), opts.closeAfterMs))
-    : null
+    // Race: window close, optional timeout, abort (SIGINT / SIGTERM)
+    const racers: Promise<Reason>[] = [server.closed.then(() => 'window' as const)]
+    if (opts.closeAfterMs)
+      racers.push(new Promise<Reason>((r) => (timer = setTimeout(() => r('timeout'), opts.closeAfterMs))))
+    const { abort } = opts
+    if (abort)
+      racers.push(
+        new Promise<Reason>((r) => {
+          if (abort.aborted) return r('signal')
+          onAbort = () => r('signal')
+          abort.addEventListener('abort', onAbort, { once: true })
+        }),
+      )
+    const ended = Promise.race(racers)
+    // Recorded by its own handler, not by the race below: when a signal and
+    // the end are both ready the race reports the signal, and a page that
+    // keeps signaling must not be able to postpone the end.
+    const end: { reason?: Reason | undefined } = {}
+    void ended.then((r) => (end.reason = r))
 
-  const signalIter = server.signals[Symbol.asyncIterator]()
-
-  // Pump signals until close
-  let closed = false
-  const closePromise = server.closed.then(() => 'window' as const)
-  const racers: Promise<'window' | 'timeout' | { signal: { name: string; payload: unknown } }>[] = [
-    closePromise,
-  ]
-  if (timeoutPromise) racers.push(timeoutPromise)
-
-  while (!closed) {
-    const next = signalIter.next().then((r) => ({ signal: r.value as { name: string; payload: unknown } }))
-    const winner = await Promise.race([...racers, next])
-    if (winner === 'window') {
-      closed = true
-      closeReason = 'window'
-    } else if (winner === 'timeout') {
-      closed = true
-      closeReason = 'timeout'
-    } else if (typeof winner === 'object' && 'signal' in winner) {
-      yield { event: 'signal', name: winner.signal.name, payload: winner.signal.payload }
+    // Pump signals until the end. Each pass drains the whole queue before it
+    // looks at the end reason, so a signal the server accepted is never
+    // dropped, even when it lands in the same instant the window closes.
+    for (;;) {
+      for (const s of server.drainSignals()) yield { event: 'signal', name: s.name, payload: s.payload }
+      if (end.reason !== undefined) break
+      await Promise.race([server.signalReady(), ended])
     }
-  }
 
-  await server.stop()
-  yield { event: 'closed', reason: closeReason }
+    await server.stop()
+    stopped = true
+    for (const s of server.drainSignals()) yield { event: 'signal', name: s.name, payload: s.payload }
+    yield { event: 'closed', reason: end.reason }
+  } finally {
+    if (timer) clearTimeout(timer)
+    if (onAbort) opts.abort?.removeEventListener('abort', onAbort)
+    if (!stopped) await server.stop()
+  }
 }

@@ -3,14 +3,17 @@ import { Cli, z } from 'incur'
 import pkg from '../package.json' with { type: 'json' }
 import { renderEvents } from './render.ts'
 
+/** The `smithers-webui` command line: the `render` command plus incur's built-in MCP and skill commands. */
 export const cli = Cli.create('smithers-webui', {
   description:
-    'Render React + MDX in a browser window. A skill + CLI for agents to present plans, dashboards, and rich UIs to users.',
+    'Render React + MDX in a browser window. ' +
+    'A skill + CLI for agents to present plans, dashboards, and rich UIs to users.',
   version: pkg.version,
 })
   .command('render', {
     description:
-      'Pipe MDX via stdin (preferred — no temp files) or pass --content paths. Bundles + serves + opens a browser window.',
+      'Pipe MDX via stdin (preferred — no temp files) or pass --content paths. ' +
+      'Bundles + serves + opens a browser window.',
     options: z.object({
       content: z
         .array(z.string())
@@ -28,7 +31,8 @@ export const cli = Cli.create('smithers-webui', {
       title: z.string().optional().describe('Window title (default: from first MDX heading)'),
     }),
     hint:
-      "Preferred form: agents pipe MDX directly via stdin in a single tool call (`echo '# X' | smithers-webui render` or a heredoc). --content is for content already on disk.",
+      'Preferred form: agents pipe MDX directly via stdin in a single tool call ' +
+      "(`echo '# X' | smithers-webui render` or a heredoc). --content is for content already on disk.",
     examples: [
       {
         options: {},
@@ -58,7 +62,12 @@ export const cli = Cli.create('smithers-webui', {
         }
         return
       }
+      const abort = new AbortController()
+      const onSignal = () => abort.abort()
+      process.once('SIGINT', onSignal)
+      process.once('SIGTERM', onSignal)
       for await (const event of renderEvents({
+        abort: abort.signal,
         stdin,
         content: contentPaths,
         app: c.options.app,
@@ -71,6 +80,8 @@ export const cli = Cli.create('smithers-webui', {
       })) {
         yield event
       }
+      process.off('SIGINT', onSignal)
+      process.off('SIGTERM', onSignal)
     },
   })
 

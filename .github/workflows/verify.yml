@@ -1,0 +1,100 @@
+name: Formal Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'verify/**'
+      - 'fuzz/**'
+      - 'SAFETY.md'
+      - 'scripts/check-safety-audit.py'
+      - '.github/workflows/verify.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  smt:
+    name: SMT-LIB2 suite (pinned, fail closed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Z3
+        run: sudo apt-get update && sudo apt-get install -y z3
+
+      - name: Solve every proof, check pins and on-disk proofs
+        run: python3 verify/smt/run_smt_suite.py
+
+      - name: Negative controls
+        run: python3 verify/smt/run_smt_suite.py --self-test
+
+      - name: A mutated pin must fail
+        run: |
+          python3 - <<'PY'
+          import json
+          pins = json.load(open("verify/smt/model_pins.json"))
+          key = sorted(pins)[0]
+          pins[key] = "0" * len(pins[key])
+          json.dump(pins, open("/tmp/mutated_pins.json", "w"))
+          PY
+          if python3 verify/smt/run_smt_suite.py --check --pins /tmp/mutated_pins.json; then
+            echo "the suite accepted a mutated pin" >&2
+            exit 1
+          fi
+
+  lean:
+    name: Lean 4 proofs, axiom audit, differential oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build proofs and the oracle (warnings fail)
+        working-directory: verify/lean
+        run: lake build --wfail
+
+      - name: Axiom and escape-hatch audit
+        run: python3 verify/lean/audit.py
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript versus Lean differential fuzz
+        run: bun fuzz/differential.ts --iterations 20000
+
+  safety-audit:
+    name: SAFETY.md zero-drift audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Linter self-test
+        run: python3 scripts/check-safety-audit.py --self-test
+
+      - name: Audit
+        run: python3 scripts/check-safety-audit.py --stats
