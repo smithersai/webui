@@ -38,17 +38,26 @@
 ## Layout
 
 ```
+bin.mjs                    ← npm bin shim (`#!/usr/bin/env bun` → `./src/bin.ts`)
 src/
-├── bin.ts             ← CLI entry, calls Cli.serve()
-├── index.ts           ← public API exports
-├── render.ts          ← render command implementation
-├── server.ts          ← Bun.serve wiring
-├── bundle.ts          ← MDX + TSX bundling
-├── browser.ts         ← open browser in app mode
+├── bin.ts                 ← CLI entry, calls Cli.serve()
+├── index.ts               ← public API exports (renderEvents, startServer, resolveBrowserCommand, compileMdx, extractTitle)
+├── types.ts               ← RenderOptions, RenderEvent, BrowserChoice, Platform
+├── render.ts              ← render command event generator
+├── server.ts              ← Bun.serve wiring + signal endpoint
+├── bundle.ts              ← MDX + TSX bundling
+├── browser.ts             ← open browser in app mode
 └── runtime/
-    ├── client.tsx     ← React entry served to the browser
-    ├── ui/            ← shadcn-style components (Button, Card, …)
-    └── styles.css     ← Tailwind base
+    ├── index.ts           ← signal(name, payload?) browser-to-agent callback
+    └── ui/                ← shadcn-style components (Badge.tsx, Button.tsx, Card.tsx, index.ts)
+```
+
+## Verification commands
+
+```sh
+bun run check:types        # tsc --noEmit
+bun run test:run           # vitest run
+bun run example:plan       # render examples/plan/plan.mdx
 ```
 
 ## Content vs. layout
@@ -59,7 +68,7 @@ src/
 ## Long-running commands
 
 - `render` is a long-running streaming command. Use `async *run` from incur.
-- Yield events (`{ event: 'served', url }`, `{ event: 'opened' }`, `{ event: 'closed' }`) so agents can parse with `--format jsonl`.
+- Yield `RenderEvent` objects (`served`, `opened` / `open_failed`, `signal`, `closed`) so agents can parse with `--format jsonl`.
 
 ## Background-friendliness
 
