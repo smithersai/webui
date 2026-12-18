@@ -1,3 +1,4 @@
+import { ui } from './runtime/ui/styles.ts'
 import { escapeHtml } from './security.ts'
 
 /**
@@ -78,7 +79,9 @@ ${appImport}
 ${liveness}
 const Mdx = ${mdxList}
 function DefaultLayout() {
-  return React.createElement('main', { className: 'prose prose-slate mx-auto max-w-3xl py-12 px-6' },
+  return React.createElement('main', {
+    className: 'prose prose-slate mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-12 [overflow-wrap:anywhere]'
+  },
     Mdx.map((C, i) => React.createElement(C, { key: i }))
   )
 }
@@ -93,31 +96,17 @@ createRoot(document.getElementById('root')).render(React.createElement(Root))
 export const SW_UI_MODULE = `import { createElement as h } from 'react'
 const cx = (...xs) => xs.filter(Boolean).join(' ')
 
-const buttonVariants = {
-  primary: 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-900',
-  secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200 focus-visible:ring-slate-300',
-  ghost: 'bg-transparent text-slate-900 hover:bg-slate-100 focus-visible:ring-slate-200',
-}
+const ui = ${JSON.stringify(ui)}
 export function Button({ variant = 'primary', className = '', ...rest }) {
-  const base = 'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ' +
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50'
-  return h('button', { className: cx(base, buttonVariants[variant], className), ...rest })
+  return h('button', { className: cx(ui.button, ui.buttons[variant], className), ...rest })
 }
 
 export function Card({ className = '', ...rest }) {
-  return h('div', { className: cx('rounded-lg border border-slate-200 bg-white p-6 shadow-sm', className), ...rest })
+  return h('div', { className: cx(ui.card, className), ...rest })
 }
 
-const badgeVariants = {
-  info: 'bg-sky-100 text-sky-800',
-  success: 'bg-emerald-100 text-emerald-800',
-  warn: 'bg-amber-100 text-amber-900',
-  error: 'bg-rose-100 text-rose-800',
-  neutral: 'bg-slate-100 text-slate-700',
-}
 export function Badge({ variant = 'neutral', className = '', ...rest }) {
-  const base = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-  return h('span', { className: cx(base, badgeVariants[variant], className), ...rest })
+  return h('span', { className: cx(ui.badge, ui.badges[variant], className), ...rest })
 }
 `
 
