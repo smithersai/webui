@@ -1,10 +1,14 @@
 import { expect, it } from 'vitest'
 import { renderClient, renderShell } from '../../shell.ts'
-import { paper } from './paper.ts'
+
+const html = renderShell({ title: '', token: '' })
+const paper = html.split('<style>')[1]!.split('</style>')[0]!
 
 it('embeds Paper as CSS and scopes automatic dark mode to the default layout', () => {
   expect(paper).not.toContain('<')
-  expect(renderShell({ title: '', token: '' })).toContain(paper)
+  expect(paper).toContain('body:has(> #root > .sm-document)')
+  expect(paper).toContain('.prose.sm-document')
+  expect(html).toContain('bg-white text-slate-900')
   expect(paper).toContain('@media (prefers-color-scheme: dark)')
   expect(paper).toContain(':not([data-theme=light]):has(body > #root > .sm-document)')
   expect(renderClient({ mdxCount: 1, hasApp: false })).toContain('prose sm-document')

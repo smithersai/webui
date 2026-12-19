@@ -127,6 +127,10 @@ If you installed globally (`npm i -g smithers-webui`), replace `"command": "npx"
 
 `smithers-webui render` reads MDX from piped stdin (preferred) or `--content <path>` (repeatable), bundles it with React 19 and Tailwind CSS, starts a local `127.0.0.1` server, opens a browser window, and streams events (`served`, `opened` / `open_failed`, `signal`, `closed`; pass `--format jsonl` for machine-readable lines). If neither stdin nor `--content` is provided, it emits an `error` event and exits.
 
+The default reader uses Paper and follows the system dark mode preference. Custom `--app` layouts keep the light canvas unless they opt into the reader styles with a top-level `.sm-document` element.
+
+To refresh the static shell styles, run `bun scripts/sync-paper.ts /path/to/smithers` against a checkout containing the pinned Paper revision. Review the generated CSS and follow the [SMT pin review](verify/smt/README.md#after-changing-a-pinned-function) when the shell changes.
+
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.
 - **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`). The typed components and MDX renderer share the same styles. Buttons use a visible keyboard outline, respect reduced motion, and keep disabled states visually distinct.
 - **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream.
