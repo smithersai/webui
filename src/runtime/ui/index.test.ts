@@ -26,25 +26,26 @@ describe('ui components', () => {
   it('Button renders a <button> with the variant classes and passes props through', () => {
     const html = renderToStaticMarkup(createElement(Button, { variant: 'secondary', disabled: true }, 'Go'))
     expect(html).toMatch(/^<button /)
-    expect(html).toContain('bg-slate-100')
+    expect(html).toContain('bg-[var(--sm-surface)]')
     expect(html).toContain('disabled=""')
     expect(html).toContain('>Go</button>')
   })
 
   it('Button defaults to primary', () => {
-    expect(renderToStaticMarkup(createElement(Button, null, 'x'))).toContain('bg-slate-900')
+    expect(renderToStaticMarkup(createElement(Button, null, 'x'))).toContain('bg-[var(--sm-brand)]')
   })
 
   it('Card renders a <div> and appends className', () => {
     const html = renderToStaticMarkup(createElement(Card, { className: 'extra' }, 'body'))
     expect(html).toMatch(/^<div /)
-    expect(html).toContain('rounded-lg')
+    expect(html).toContain('rounded-[var(--sm-card)]')
     expect(html).toContain('extra')
   })
 
   it('Badge renders a <span> per variant and defaults to neutral', () => {
-    expect(renderToStaticMarkup(createElement(Badge, { variant: 'warn' }, 'w'))).toContain('bg-amber-100')
-    expect(renderToStaticMarkup(createElement(Badge, null, 'n'))).toContain('bg-slate-100')
+    const warn = renderToStaticMarkup(createElement(Badge, { variant: 'warn' }, 'w'))
+    expect(warn).toContain('text-[color:var(--sm-warning)]')
+    expect(renderToStaticMarkup(createElement(Badge, null, 'n'))).toContain('text-[color:var(--sm-muted)]')
   })
 
   it('escapes children and attribute values', () => {

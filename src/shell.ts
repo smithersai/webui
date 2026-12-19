@@ -1,10 +1,11 @@
+import { paper } from './runtime/ui/paper.ts'
 import { ui } from './runtime/ui/styles.ts'
 import { escapeHtml } from './security.ts'
 
 /**
  * Render the HTML shell served at `/`.
  *
- * `title` and `token` are the only interpolated values; both pass through
+ * `title` and `token` are the only request-dependent values; both pass through
  * `escapeHtml`. The import map is a compile-time constant.
  */
 export function renderShell(opts: { title: string; token: string }): string {
@@ -32,8 +33,36 @@ export function renderShell(opts: { title: string; token: string }): string {
     <script type="importmap">${JSON.stringify(importMap)}</script>
     <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
     <style>
+      ${paper}
       html, body, #root { height: 100%; }
       body { margin: 0; }
+      body:has(> #root > .sm-document) {
+        color-scheme: var(--sm-scheme);
+        background-color: var(--sm-paper);
+        color: var(--sm-ink);
+        font-family: var(--sm-sans);
+      }
+      .prose.sm-document {
+        --tw-prose-body: var(--sm-ink);
+        --tw-prose-headings: var(--sm-ink);
+        --tw-prose-lead: var(--sm-muted);
+        --tw-prose-links: var(--sm-brand);
+        --tw-prose-bold: var(--sm-ink);
+        --tw-prose-counters: var(--sm-muted);
+        --tw-prose-bullets: var(--sm-rule);
+        --tw-prose-hr: var(--sm-line);
+        --tw-prose-quotes: var(--sm-ink);
+        --tw-prose-quote-borders: var(--sm-rule);
+        --tw-prose-captions: var(--sm-muted);
+        --tw-prose-kbd: var(--sm-ink);
+        --tw-prose-code: var(--sm-ink);
+        --tw-prose-pre-code: var(--sm-ink);
+        --tw-prose-pre-bg: var(--sm-wash);
+        --tw-prose-th-borders: var(--sm-rule);
+        --tw-prose-td-borders: var(--sm-line);
+      }
+      :where(.sm-document) :is(code, kbd, pre) { font-family: var(--sm-mono); }
+      :where(.sm-document a:focus-visible) { outline: 2px solid var(--sm-focus); outline-offset: 3px; }
     </style>
   </head>
   <body class="bg-white text-slate-900 antialiased">
@@ -47,7 +76,7 @@ export function renderShell(opts: { title: string; token: string }): string {
  * Render the browser bootstrap module served at `/__client__.js`.
  *
  * It imports React, the compiled MDX modules, and either the user's layout or
- * the default prose layout. The only interpolated values are integers below
+ * the default prose layout. The only request-dependent values are integers below
  * `mdxCount` and the `hasApp` branch, so no request or content text reaches it.
  * The session token is read from the shell's `<meta>` tag at runtime.
  */
@@ -80,7 +109,7 @@ ${liveness}
 const Mdx = ${mdxList}
 function DefaultLayout() {
   return React.createElement('main', {
-    className: 'prose prose-slate mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-12 [overflow-wrap:anywhere]'
+    className: 'prose sm-document mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-12 [overflow-wrap:anywhere]'
   },
     Mdx.map((C, i) => React.createElement(C, { key: i }))
   )
