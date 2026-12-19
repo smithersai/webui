@@ -1,6 +1,29 @@
 # smithers-webui
 
-A skill + CLI that lets agents render **React + MDX in a browser window** — for plans, diffs, decisions, dashboards, anywhere markdown-in-terminal goes lossy.
+<pre align="center">
+███████╗███╗   ███╗██╗████████╗██╗  ██╗███████╗██████╗ ███████╗
+██╔════╝████╗ ████║██║╚══██╔══╝██║  ██║██╔════╝██╔══██╗██╔════╝
+███████╗██╔████╔██║██║   ██║   ███████║█████╗  ██████╔╝███████╗
+╚════██║██║╚██╔╝██║██║   ██║   ██╔══██║██╔══╝  ██╔══██╗╚════██║
+███████║██║ ╚═╝ ██║██║   ██║   ██║  ██║███████╗██║  ██║███████║
+╚══════╝╚═╝     ╚═╝╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚══════╝
+</pre>
+
+<p align="center"><strong>Turn an agent’s Markdown and React components into a browser view.</strong></p>
+
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#security-model">Security model</a>
+</p>
+
+## Overview
+
+The `smithers-webui` skill and CLI render **React + MDX in a browser window**. Agents can put a plan, diff, or dashboard in front of you when a terminal makes it hard to compare options.
+
+## Quickstart
+
+After [installation](#installation), pipe this plan to the CLI.
 
 ```sh
 smithers-webui render << 'MDX'
