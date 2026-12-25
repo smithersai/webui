@@ -1,11 +1,18 @@
-/** Shared Tailwind classes for React and the unbundled browser module. */
+/**
+ * Shared Tailwind classes for React and the unbundled browser module.
+ *
+ * Primitives sit directly in MDX prose, so they carry their own rhythm there.
+ * `:where()` keeps that spacing weaker than any class and `:not([class])` limits
+ * child rules to plain Markdown elements, so an author's classes always win.
+ */
 export const ui = {
   button:
     'inline-flex min-h-[var(--sm-target)] max-w-full items-center justify-center gap-2 ' +
     'rounded-[var(--sm-control)] px-4 py-2 text-center text-sm font-medium leading-5 [overflow-wrap:anywhere] ' +
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ' +
     'focus-visible:outline-[color:var(--sm-focus)] motion-safe:transition-colors motion-safe:duration-150 ' +
-    'disabled:cursor-not-allowed disabled:opacity-60',
+    'disabled:cursor-not-allowed disabled:opacity-60 ' +
+    '[:where(.prose)>button:where(&)]:my-1',
   buttons: {
     primary:
       'bg-[var(--sm-brand)] text-[color:var(--sm-onBrand)] shadow-sm ' +
@@ -18,10 +25,14 @@ export const ui = {
   },
   card:
     'min-w-0 rounded-[var(--sm-card)] border border-[color:var(--sm-line)] bg-[var(--sm-surface)] ' +
-    'text-[color:var(--sm-ink)] p-4 shadow-sm [overflow-wrap:anywhere] sm:p-6',
+    'text-[color:var(--sm-ink)] p-4 shadow-sm [overflow-wrap:anywhere] sm:p-6 ' +
+    '[:where(.prose>&)]:my-6 [&>:first-child:not([class])]:mt-0 [&>:last-child:not([class])]:mb-0 ' +
+    // On phones a Markdown table keeps whole words and scrolls inside the card.
+    'max-sm:[&_table:not([class])]:block max-sm:[&_table:not([class])]:overflow-x-auto ' +
+    'max-sm:[&_table:not([class])]:[overflow-wrap:break-word]',
   badge:
-    'inline-flex max-w-full items-center rounded-full bg-[var(--sm-wash)] px-2.5 py-0.5 text-xs font-medium ' +
-    'leading-5 [overflow-wrap:anywhere]',
+    'inline-flex max-w-full items-center rounded-full align-middle bg-[var(--sm-wash)] px-2.5 py-0.5 text-xs ' +
+    'font-medium leading-5 [overflow-wrap:anywhere]',
   badges: {
     info: 'text-[color:var(--sm-ran)]',
     success: 'text-[color:var(--sm-success)]',
