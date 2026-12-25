@@ -1,0 +1,13 @@
+{
+  "name": "port-4047-living-review",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tailwindcss/typography": "0.5.20",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/browser": "4.3.5",
+    "axe-core": "4.14.1"
+  }
+}
