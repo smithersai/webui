@@ -1,0 +1,73 @@
+{
+  "command": "bun bench/run.ts --json <path>",
+  "date": "2026-12-25",
+  "env": {
+    "bun": "1.4.5",
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "rounds": 10,
+    "mode": "default"
+  },
+  "total_checks": 61290,
+  "total_mismatches": 0,
+  "unit": "ns per operation",
+  "results": [
+    {
+      "name": "compile-mdx-small",
+      "what": "compileMdx, 563 B plan (warm)",
+      "n": 200,
+      "median": 2093581,
+      "p95": 4171096
+    },
+    {
+      "name": "compile-mdx-large",
+      "what": "compileMdx, 65894 B GFM doc (warm)",
+      "n": 20,
+      "median": 168243282,
+      "p95": 186658355
+    },
+    {
+      "name": "shell-render",
+      "what": "renderShell + escapeHtml, hostile 4096 B title",
+      "n": 200,
+      "median": 82477,
+      "p95": 137486
+    },
+    {
+      "name": "route-authorize",
+      "what": "request gate over 32 mixed requests (per corpus pass)",
+      "n": 200,
+      "median": 32785,
+      "p95": 48589
+    },
+    {
+      "name": "server-startup-cold",
+      "what": "startServer \u2192 first GET / \u2192 stop (fresh server per sample)",
+      "n": 50,
+      "median": 4783782,
+      "p95": 7238248
+    },
+    {
+      "name": "http-get-shell-warm",
+      "what": "GET / on a long-lived server",
+      "n": 500,
+      "median": 92740,
+      "p95": 171059
+    },
+    {
+      "name": "signal-roundtrip",
+      "what": "authenticated POST /__signal__ \u2192 drainSignals()",
+      "n": 500,
+      "median": 96027,
+      "p95": 168353
+    },
+    {
+      "name": "cli-cold-start",
+      "what": "spawn `bun src/bin.ts --help` to exit",
+      "n": 20,
+      "median": 118322200,
+      "p95": 147229667
+    }
+  ]
+}
