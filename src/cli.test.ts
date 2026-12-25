@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtemp, open } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const bin = fileURLToPath(new URL('./bin.ts', import.meta.url))
+const plan = fileURLToPath(new URL('../examples/plan/plan.mdx', import.meta.url))
 
 type Proc = ReturnType<typeof Bun.spawn>
 
@@ -80,4 +84,118 @@ describe('smithers-webui CLI', () => {
     expect(rest.at(-1)).toEqual({ event: 'closed', reason: 'signal' })
     expect(await proc.exited).toBe(0)
   }, 20000)
+})
+
+/** Newline-delimited JSON-RPC messages from an MCP server's stdout. */
+async function* messages(stdout: ReadableStream<Uint8Array>): AsyncGenerator<any, undefined> {
+  const decoder = new TextDecoder()
+  let buf = ''
+  for await (const chunk of stdout as any) {
+    const lines = (buf + decoder.decode(chunk, { stream: true })).split('\n')
+    buf = lines.pop()!
+    for (const line of lines) yield JSON.parse(line)
+  }
+}
+
+const servers: { kill: (signal: 'SIGKILL') => void }[] = []
+afterEach(() => {
+  for (const s of servers.splice(0)) s.kill('SIGKILL')
+})
+
+/** Start `smithers-webui --mcp` and complete the handshake, as an MCP client does. */
+async function connect() {
+  const proc = Bun.spawn(['bun', bin, '--mcp'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+  servers.push(proc)
+  const inbox = messages(proc.stdout)
+  const send = (message: object) => {
+    proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
+    proc.stdin.flush()
+  }
+  const receive = async (match: (message: any) => boolean) => {
+    for (;;) {
+      const { value } = await inbox.next()
+      if (!value) throw new Error('the MCP server closed stdout')
+      if (match(value)) return value
+    }
+  }
+  const request = (id: number, method: string, params: object = {}) => send({ id, method, params })
+  const render = (id: number, content: string) =>
+    request(id, 'tools/call', {
+      name: 'render',
+      arguments: { content: [content], open: false },
+      _meta: { progressToken: id },
+    })
+  const reply = (id: number) => receive((m) => m.id === id)
+  /** The `served` URL, which reaches the client as a progress notification while the call runs. */
+  const served = async (id: number): Promise<string> => {
+    const { params } = await receive((m) => m.params?.progressToken === id)
+    return JSON.parse(params.message).url
+  }
+  request(0, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
+  await reply(0)
+  send({ method: 'notifications/initialized' })
+  return { proc, request, render, reply, served }
+}
+
+describe('smithers-webui --mcp', () => {
+  it('serves a render call and answers with its events once the window closes', async () => {
+    const client = await connect()
+    client.request(1, 'tools/list')
+    expect((await client.reply(1)).result.tools.map((t: any) => t.name)).toEqual(['render'])
+
+    client.render(2, plan)
+    const url = await client.served(2)
+    const token = /name="smithers-token" content="([0-9a-f]+)"/.exec(await (await fetch(url)).text())![1]!
+    const window = new WebSocket(`${url.replace('http', 'ws')}/__live__?t=${token}`)
+    await new Promise((resolve) => window.addEventListener('open', resolve))
+    await fetch(`${url}/__signal__`, {
+      method: 'POST',
+      headers: { 'x-smithers-token': token },
+      body: JSON.stringify({ name: 'approve', payload: { plan: 'A' } }),
+    })
+    window.close()
+
+    const { result } = await client.reply(2)
+    expect(JSON.parse(result.content[0].text)).toEqual([
+      { event: 'served', url, port: Number(new URL(url).port) },
+      { event: 'signal', name: 'approve', payload: { plan: 'A' } },
+      { event: 'closed', reason: 'window' },
+    ])
+  }, 10000)
+
+  it('stops the page and exits when the client disconnects', async () => {
+    const client = await connect()
+    client.render(1, plan)
+    const url = await client.served(1)
+    expect((await fetch(url)).status).toBe(200)
+    client.proc.stdin.end()
+    expect(await client.proc.exited).toBe(0)
+    await expect(fetch(url)).rejects.toThrow()
+  }, 10000)
+
+  it('exits when the client disconnects before the page is served', async () => {
+    const client = await connect()
+    // A FIFO holds startup open until the client is gone. `r+` never blocks this end, and opening it
+    // after the server has started keeps old Bun versions from passing the descriptor on.
+    const path = join(await mkdtemp(join(tmpdir(), 'smithers-webui-')), 'plan.mdx')
+    expect(Bun.spawnSync(['mkfifo', path]).exitCode).toBe(0)
+    const fifo = await open(path, 'r+')
+    client.render(1, path)
+    client.proc.stdin.end()
+    await Bun.sleep(250)
+    await fifo.write('# Late plan\n')
+    await fifo.close()
+    expect(await client.proc.exited).toBe(0)
+  }, 10000)
+
+  it('lets SIGTERM end the server during a render that follows a failed one', async () => {
+    const client = await connect()
+    client.render(1, 'missing.mdx')
+    expect((await client.reply(1)).result.isError).toBe(true)
+    client.render(2, plan)
+    const url = await client.served(2)
+    client.proc.kill('SIGTERM')
+    await client.proc.exited
+    await expect(fetch(url)).rejects.toThrow()
+  }, 10000)
 })

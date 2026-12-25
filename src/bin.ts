@@ -3,12 +3,19 @@ import { Cli, z } from 'incur'
 import pkg from '../package.json' with { type: 'json' }
 import { renderEvents } from './render.ts'
 
+/**
+ * Whether incur serves this process as an MCP server. Stdin is then the protocol stream: it
+ * never carries MDX, and its end means the client is gone.
+ */
+const mcp = process.argv.includes('--mcp')
+
 /** The `smithers-webui` command line: the `render` command plus incur's built-in MCP and skill commands. */
 export const cli = Cli.create('smithers-webui', {
   description:
     'Render React + MDX in a browser window. ' +
     'A skill + CLI for agents to present plans, dashboards, and rich UIs to users.',
   version: pkg.version,
+  mcp: { tools: { discovery: 'direct' } },
 })
   .command('render', {
     description:
@@ -52,7 +59,7 @@ export const cli = Cli.create('smithers-webui', {
       },
     ],
     async *run(c) {
-      const stdin = await readStdinIfPiped()
+      const stdin = mcp ? undefined : await readStdinIfPiped()
       const contentPaths = c.options.content ?? []
       if (!stdin && contentPaths.length === 0) {
         yield {
@@ -63,10 +70,7 @@ export const cli = Cli.create('smithers-webui', {
         return
       }
       const abort = new AbortController()
-      const onSignal = () => abort.abort()
-      process.once('SIGINT', onSignal)
-      process.once('SIGTERM', onSignal)
-      for await (const event of renderEvents({
+      const events = renderEvents({
         abort: abort.signal,
         stdin,
         content: contentPaths,
@@ -77,11 +81,29 @@ export const cli = Cli.create('smithers-webui', {
         browser: c.options.browser,
         windowSize: c.options.windowSize,
         title: c.options.title,
-      })) {
-        yield event
+      })
+      const onSignal = () => abort.abort()
+      // incur drops the stream unfinished when it cannot reach the client, so close it here too:
+      // otherwise a page served after the client left would keep the process alive.
+      const onDisconnect = () => {
+        abort.abort()
+        void events.return(undefined)
       }
-      process.off('SIGINT', onSignal)
-      process.off('SIGTERM', onSignal)
+      if (mcp) {
+        // SIGINT and SIGTERM keep their default action, which ends the MCP server and its pages.
+        process.stdin.once('close', onDisconnect)
+        if (process.stdin.destroyed) onDisconnect()
+      } else {
+        process.once('SIGINT', onSignal)
+        process.once('SIGTERM', onSignal)
+      }
+      try {
+        yield* events
+      } finally {
+        if (mcp) process.stdin.off('close', onDisconnect)
+        process.off('SIGINT', onSignal)
+        process.off('SIGTERM', onSignal)
+      }
     },
   })
 
