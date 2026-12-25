@@ -1,0 +1,66 @@
+{
+  "queried_at": "2026-12-25T05:45:27Z",
+  "note": "downloads are the weekly/monthly fields of the registry search API; they count tarball fetches, including CI and bots, not people",
+  "packages": [
+    {
+      "name": "smithers-webui",
+      "latest": "0.1.0",
+      "latest_published": "2026-05-10",
+      "first_published": "2026-05-10",
+      "versions": 1,
+      "weekly": 17,
+      "monthly": 38,
+      "dependents": 0,
+      "search_url": "https://registry.npmjs.org/-/v1/search?text=smithers-webui&size=20",
+      "package_url": "https://registry.npmjs.org/smithers-webui"
+    },
+    {
+      "name": "@modelcontextprotocol/ext-apps",
+      "latest": "2.2.0",
+      "latest_published": "2026-12-16",
+      "first_published": "2025-12-08",
+      "versions": 39,
+      "weekly": 13614744,
+      "monthly": 54460148,
+      "dependents": 835,
+      "search_url": "https://registry.npmjs.org/-/v1/search?text=%40modelcontextprotocol%2Fext-apps&size=20",
+      "package_url": "https://registry.npmjs.org/%40modelcontextprotocol%2Fext-apps"
+    },
+    {
+      "name": "@mcp-ui/client",
+      "latest": "7.1.1",
+      "latest_published": "2026-05-09",
+      "first_published": "2025-05-16",
+      "versions": 67,
+      "weekly": 504232,
+      "monthly": 2250243,
+      "dependents": 20,
+      "search_url": "https://registry.npmjs.org/-/v1/search?text=%40mcp-ui%2Fclient&size=20",
+      "package_url": "https://registry.npmjs.org/%40mcp-ui%2Fclient"
+    },
+    {
+      "name": "glimpseui",
+      "latest": "0.8.1",
+      "latest_published": "2026-05-15",
+      "first_published": "2026-02-21",
+      "versions": 18,
+      "weekly": 54265,
+      "monthly": 210543,
+      "dependents": 31,
+      "search_url": "https://registry.npmjs.org/-/v1/search?text=glimpseui&size=20",
+      "package_url": "https://registry.npmjs.org/glimpseui"
+    },
+    {
+      "name": "@plannotator/opencode",
+      "latest": "0.29.53",
+      "latest_published": "2026-12-24",
+      "first_published": "2025-12-31",
+      "versions": 295,
+      "weekly": 30451,
+      "monthly": 98786,
+      "dependents": 0,
+      "search_url": "https://registry.npmjs.org/-/v1/search?text=%40plannotator%2Fopencode&size=20",
+      "package_url": "https://registry.npmjs.org/%40plannotator%2Fopencode"
+    }
+  ]
+}

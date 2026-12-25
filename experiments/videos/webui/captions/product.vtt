@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.167
+Your agent wants to run a database migration. Here is how it can ask you first.
+
+2
+00:00:05.167 --> 00:00:09.125
+Clone the repository and install its dependencies with Bun.
+
+3
+00:00:09.125 --> 00:00:13.917
+We use the main branch, because the npm package is still the May release.
+
+4
+00:00:13.917 --> 00:00:19.667
+The question is one short document. It starts by importing buttons and a signal function.
+
+5
+00:00:19.667 --> 00:00:24.625
+The middle is ordinary Markdown: what changes, how long, and how to undo it.
+
+6
+00:00:24.625 --> 00:00:28.417
+Each button sends a named signal when someone clicks it.
+
+7
+00:00:28.417 --> 00:00:33.333
+Pipe the document into the render command. It answers with a local address.
+
+8
+00:00:33.333 --> 00:00:36.833
+Open that address in a browser to see the question.
+
+9
+00:00:36.833 --> 00:00:41.167
+The question appears as a page, with the facts above the buttons.
+
+10
+00:00:41.167 --> 00:00:45.667
+Click “Run it”, and an approve signal appears in the command output.
+
+11
+00:00:45.667 --> 00:00:49.833
+Close the window. The command prints a closed event and stops.
+
+12
+00:00:49.833 --> 00:00:53.583
+The agent reads the signal name and decides what to do.
+
+13
+00:00:53.583 --> 00:00:58.333
+In our run the page rendered, and one click produced exactly one signal.
+
+14
+00:00:58.333 --> 00:01:03.667
+A post without the session token got a 403, and the command exited with code zero.
+
+15
+00:01:03.667 --> 00:01:09.333
+If the page stays blank, check your connection first: its scripts come from public CDNs.
+
+16
+00:01:09.333 --> 00:01:15.500
+We tested the full loop, but with React served locally, not from the live CDNs.

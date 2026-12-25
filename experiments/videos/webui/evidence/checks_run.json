@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-25",
+  "commit": "2874d52497dae7ae7b310ef4c027b4d6e2dd00b2",
+  "results": [
+    {
+      "command": "bun run check:types",
+      "result": "exit 0"
+    },
+    {
+      "command": "bun run test:run",
+      "result": "156 passed in 15 files"
+    },
+    {
+      "command": "python3 scripts/check-safety-audit.py",
+      "result": "30 entries cover 30 sites, 0 drift"
+    },
+    {
+      "command": "python3 verify/smt/run_smt_suite.py (z3 from PyPI z3-solver)",
+      "result": "53 proofs unsat, 41 vacuity sat, 25 source pins verified"
+    },
+    {
+      "command": "bun run verify:lean, bun fuzz/differential.ts",
+      "result": "NOT RUN: need a Lean toolchain, not installed"
+    },
+    {
+      "command": "bun fuzz/protocol.ts, bun fuzz/mdx.ts",
+      "result": "NOT RUN: left out of this work"
+    }
+  ]
+}

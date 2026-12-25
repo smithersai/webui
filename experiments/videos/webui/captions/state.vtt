@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.167
+smithers-webui turns a coding agent's Markdown and React into a browser window.
+
+2
+00:00:05.167 --> 00:00:11.083
+An agent pipes in a document. You see it in a window, and your click goes back to the agent.
+
+3
+00:00:11.083 --> 00:00:16.417
+The project lists six uses, from plans to approvals. It names no production users.
+
+4
+00:00:16.417 --> 00:00:20.875
+The first version and its npm release came in two days in May 2026.
+
+5
+00:00:20.875 --> 00:00:25.250
+Then main was quiet until December, when nine more commits landed.
+
+6
+00:00:25.250 --> 00:00:29.708
+Since the May release, the source has gone from 714 lines to 1,362.
+
+7
+00:00:29.708 --> 00:00:35.042
+Tests, proofs, fuzzers and benchmarks grew far more, from 185 lines to over 9,500.
+
+8
+00:00:35.042 --> 00:00:40.792
+Usage has not followed yet: 17 npm downloads in the last week, and no dependent packages.
+
+9
+00:00:40.792 --> 00:00:46.292
+We could not find active user numbers, and could not reach stars or download history.
+
+10
+00:00:46.292 --> 00:00:50.667
+Other ways to give agents an interface are far ahead in downloads.
+
+11
+00:00:50.667 --> 00:00:54.625
+The gap runs from about 1,800 times to about 800,000 times.
+
+12
+00:00:54.625 --> 00:01:00.708
+They differ in where the interface lives: in the chat, in a native window, or on a review page.
+
+13
+00:01:00.708 --> 00:01:06.042
+This project uses an ordinary browser window, and one document piped to a command.
+
+14
+00:01:06.042 --> 00:01:11.833
+npm still serves the May release, without the request checks that main gained in December.
+
+15
+00:01:11.833 --> 00:01:16.625
+The README on main calls the project very early, and says to expect bugs.
+
+16
+00:01:16.625 --> 00:01:23.333
+So: a small tool, carefully checked, with few users and a release still to come.
