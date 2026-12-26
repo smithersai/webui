@@ -20,7 +20,7 @@ The build checks the proofs and creates the oracle. The [audit](audit.py) checks
 | `Host` | `asciiLower`, `isRebindSafeName`, `isAllowedHost`, `isAllowedOrigin`, `displayHost` | A DNS-rebinding `Host` is refused; the port must match; a cross-site `Origin` is refused; the printed URL never names a wildcard |
 | `Route` | `parseIndex`, `resolvePath`, `classifyRoute` | Path confinement: only seven fixed paths or a canonical module index below the count are served; methods are gated per route |
 | `Liveness` | `livenessStep` | An invariant holds in every reachable state; `closed` latches only when the last window leaves |
-| `SignalQueue` | `createSignalQueue` | No accepted signal is lost, duplicated, or reordered; the buffer never exceeds capacity |
+| `SignalQueue` | `createSignalQueue` | All accepted signals arrive in FIFO order within capacity. A stopped reader drains the remaining signals before EOF. Late bodies leave the queue unchanged. |
 | `WindowSize` | `parseWindowSize`, `parseEdge` | Accepted sizes are two integers in 100..16384 made of digits around one `x` |
 | `Session` | `authorize` composed with the three checks, as `startServer` wires them | A signal or liveness socket is accepted only with the exact token, an allowed `Host`, and a same-origin or absent `Origin` |
 

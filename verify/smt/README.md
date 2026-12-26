@@ -16,8 +16,8 @@ Requirements: Python 3 standard library and `z3` on `PATH`. Last verified with Z
 
 | Check | Count | Expected |
 | --- | --- | --- |
-| Theorems in `proofs/*.smt2` (hypotheses plus the negated claim) | 53 | `unsat` |
-| Vacuity checks in `proofs/vacuity/*.smt2` (hypotheses only) | 41 | `sat` |
+| Theorems in `proofs/*.smt2` (hypotheses plus the negated claim) | 54 | `unsat` |
+| Vacuity checks in `proofs/vacuity/*.smt2` (hypotheses only) | 42 | `sat` |
 | Source pins in `model_pins.json` | 25 | hash match |
 | Negative controls (`--self-test`): known-false models | 4 | `sat` |
 
@@ -34,7 +34,7 @@ The 12 theorems without a vacuity file have no hypotheses.
 | MDX index | `parseIndex`, `resolvePath` | Accepted indices are ASCII digits only, exact in float64, below 10^6, injective, and a served index is a valid array position. |
 | Window size | `parseEdge`, `parseWindowSize` | An accepted edge is digits only and within `windowMin`..`windowMax`, so it cannot carry an extra browser flag. |
 | Liveness | `livenessStep`, `onSocket` | An inductive invariant holds; `closed` and `ever` never reset; `closed` fires only when the last socket leaves. |
-| Signal queue | `push`, `shift`, `drain`, `receiveSignal` | Length stays within capacity; accepted minus delivered equals buffered; refusal happens only when full; buffered bytes are bounded. |
+| Signal queue | `push`, `shift`, `drain`, `receiveSignal` | Length stays within capacity; accepted minus delivered equals buffered; refusal happens only when full; buffered bytes are bounded. After shutdown a late body cannot refill the queue. |
 | Request gate | `authorize`, `classifyRoute`, `receiveSignal`, `normalizeSignalName` | A signal is accepted only for a POST with an allowed Host, a same-origin Origin, and the session token; a foreign origin cannot probe the token; the body and name limits hold. |
 
 ## Drift guards

@@ -19,7 +19,7 @@
   "src/security.ts::parseWindowSize": "b283ff632db3d9fa",
   "src/security.ts::tokensEqual": "55b8a336ade074f5",
   "src/server.ts::onSocket": "d4bcdc3109fec610",
-  "src/server.ts::receiveSignal": "b6b1e2598a6fd5d8",
+  "src/server.ts::receiveSignal": "5d6861c75a562bdf",
   "src/shell.ts::renderShell": "cb3e341a675880ba",
   "src/signals.ts::drain": "d71acadf2aa928e0",
   "src/signals.ts::push": "b8ce0710159556fc",

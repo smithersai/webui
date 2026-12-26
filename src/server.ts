@@ -24,7 +24,10 @@ export type ServerHandle = {
   token: string
   /** Stop the server. Resolves once it's fully closed. */
   stop: () => Promise<void>
-  /** Async iterator of `signal()` calls from the browser. */
+  /**
+   * Iterators share one queue. Each signal goes to one reader. After stop(),
+   * readers receive the remaining buffered signals in order and then finish.
+   */
   signals: AsyncIterable<Signal>
   /** Remove and return signals that arrived but were not yet iterated. */
   drainSignals: () => Signal[]
@@ -102,6 +105,16 @@ export async function startServer(opts: {
   const clientJs = renderClient({ mdxCount: compiled.length, hasApp: appJs !== null })
 
   const queue = createSignalQueue()
+  let stopped = false
+  let readers: (() => void)[] = []
+
+  // Iterator reads wake on data or shutdown. The public signalReady method
+  // keeps its narrower promise of waiting for actual data.
+  function wakeReaders() {
+    const woken = readers
+    readers = []
+    for (const wake of woken) wake()
+  }
 
   let openedResolve: () => void
   const opened = new Promise<void>((r) => (openedResolve = r))
@@ -129,8 +142,11 @@ export async function startServer(opts: {
       return refuse('invalid json', 400)
     }
     const fields = typeof body === 'object' && body !== null ? (body as { name?: unknown; payload?: unknown }) : {}
+    // An in-flight body read may finish after iterators have reached EOF.
+    if (stopped) return refuse('server stopped', 503)
     if (!queue.push({ name: normalizeSignalName(fields.name), payload: fields.payload }))
       return refuse('signal queue full', 429)
+    wakeReaders()
     return respond('{"ok":true}', 'application/json')
   }
 
@@ -194,7 +210,8 @@ export async function startServer(opts: {
           for (;;) {
             const s = queue.shift()
             if (s) return { value: s, done: false as const }
-            await queue.wait()
+            if (stopped) return { value: undefined, done: true as const }
+            await new Promise<void>((resolve) => readers.push(resolve))
           }
         },
       }
@@ -207,6 +224,8 @@ export async function startServer(opts: {
     token,
     stop: async () => {
       await server.stop(true)
+      stopped = true
+      wakeReaders()
     },
     signals,
     drainSignals: queue.drain,

@@ -341,3 +341,45 @@ describe('startServer: handle', () => {
     await expect(fetch(`${s.url}/`)).rejects.toThrow()
   })
 })
+
+describe('startServer: signals after stop()', () => {
+  const end = { value: undefined, done: true }
+
+  it('ends every pending next()', async () => {
+    const s = await boot()
+    const a = s.signals[Symbol.asyncIterator]()
+    const b = s.signals[Symbol.asyncIterator]()
+    const pending = [a.next(), b.next(), a.next()]
+    await s.stop()
+    expect(await Promise.all(pending)).toEqual([end, end, end])
+  })
+
+  it('ends calls made after stop, on existing and new iterators', async () => {
+    const s = await boot()
+    const it = s.signals[Symbol.asyncIterator]()
+    await s.stop()
+    expect(await it.next()).toEqual(end)
+    expect(await it.next()).toEqual(end)
+    expect(await s.signals[Symbol.asyncIterator]().next()).toEqual(end)
+  })
+
+  it('delivers accepted signals in order before ending', async () => {
+    const s = await boot()
+    for (const name of ['a', 'b', 'c'])
+      expect((await post(s, JSON.stringify({ name }))).status).toBe(200)
+    await s.stop()
+    const names: string[] = []
+    for await (const { name } of s.signals) names.push(name)
+    expect(names).toEqual(['a', 'b', 'c'])
+  })
+
+  it('gives a signal to one reader and ends the other', async () => {
+    const s = await boot()
+    const first = s.signals[Symbol.asyncIterator]().next()
+    const second = s.signals[Symbol.asyncIterator]().next()
+    expect((await post(s, '{"name":"a"}')).status).toBe(200)
+    expect(await first).toEqual({ value: { name: 'a', payload: undefined }, done: false })
+    await s.stop()
+    expect(await second).toEqual(end)
+  })
+})

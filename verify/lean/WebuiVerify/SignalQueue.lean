@@ -144,4 +144,36 @@ theorem queue_example :
     let s := run 2 empty [.push 10, .push 20, .push 30, .shift, .drain]
     s.delivered = [10, 20] ∧ s.accepted = [10, 20] ∧ s.refused = 1 ∧ s.items = [] := by decide
 
+/-- The server checks for stop after reading the body and before calling push. -/
+def receive (stopped : Bool) (cap : Nat) (s : State) (x : Nat) : State :=
+  if stopped then s else push cap s x
+
+theorem late_body_ignored (cap : Nat) (s : State) (x : Nat) :
+    receive true cap s x = s := by rfl
+
+/-- After stop the reader takes buffered signals before returning none.
+    Fuel bounds the number of reads, including the final EOF read. -/
+def stoppedReads : Nat → State → List (Option Nat)
+  | 0, _ => []
+  | fuel + 1, s =>
+      match s.items with
+      | [] => [none]
+      | x :: _ => some x :: stoppedReads fuel (shift s)
+
+theorem stopped_reads_fifo (s : State) :
+    stoppedReads (s.items.length + 1) s = s.items.map some ++ [none] := by
+  generalize h : s.items = xs
+  induction xs generalizing s with
+  | nil => simp [stoppedReads, h]
+  | cons x xs ih =>
+    have tail : (shift s).items = xs := by simp [shift, h]
+    simp [stoppedReads, h, ih (shift s) tail]
+
+/-- Every accepted signal that a consumer has not yet read precedes EOF. -/
+theorem stopped_reads_complete (cap : Nat) (ops : List Op) :
+    let s := run cap empty ops
+    s.delivered.map some ++ stoppedReads (s.items.length + 1) s =
+      s.accepted.map some ++ [none] := by
+  simp only [stopped_reads_fifo, no_loss, List.map_append, List.append_assoc]
+
 end WebuiVerify.SignalQueue

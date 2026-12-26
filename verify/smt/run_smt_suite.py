@@ -516,7 +516,12 @@ def parse_facts() -> Facts:
         r"body = JSON\.parse\(",
         "the two body-size gates before JSON.parse",
     )
-    need(SERVER, "receiveSignal", r"if \(!queue\.push\(\{ name: normalizeSignalName\(fields\.name\), payload: fields\.payload \}\)\)", "the single queue.push site")
+    need(
+        SERVER, "receiveSignal",
+        r"if \(stopped\) return refuse\('server stopped', 503\)\s+"
+        r"if \(!queue\.push\(\{ name: normalizeSignalName\(fields\.name\), payload: fields\.payload \}\)\)",
+        "the stop check immediately before queue.push",
+    )
     need(
         SECURITY,
         "normalizeSignalName",
@@ -1335,6 +1340,23 @@ def build_theorems(f: Facts) -> List[Theorem]:
         "(and (= len2 0) (= (- delivered2 delivered) len))",
     )
     body_max, q_max = L["signalBodyBytes"], L["signalQueue"]
+    add(
+        "signal_stop_preserves_eof",
+        [(SERVER, "receiveSignal"), (SIGNALS, "push"), (SIGNALS, "shift"), (SECURITY, "LIMITS")],
+        "After shutdown a late body leaves the backlog unchanged. Each successful read reduces it by one. "
+        "Once the stopped queue is empty it stays empty.",
+        "QF_LIA",
+        [
+            "(declare-const len Int)",
+            "(declare-const stopped Bool)",
+            "(declare-const arrival Bool)",
+            f"(define-fun accept () Bool (and arrival (not stopped) (< len {q_max})))",
+            "(define-fun read_item () Bool (and (not arrival) (> len 0)))",
+            "(define-fun len2 () Int (ite accept (+ len 1) (ite read_item (- len 1) len)))",
+        ],
+        ["(>= len 0)", f"(<= len {q_max})", "stopped"],
+        "(and (=> arrival (= len2 len)) (=> read_item (= len2 (- len 1))) (=> (= len 0) (= len2 0)))",
+    )
     add(
         "signal_buffer_memory_is_bounded",
         [(SIGNALS, "push"), (SERVER, "receiveSignal"), (SECURITY, "LIMITS")],
