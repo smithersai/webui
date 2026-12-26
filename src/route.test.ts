@@ -88,3 +88,11 @@ describe('authorize', () => {
           }
   })
 })
+
+describe('classifyRoute index limit', () => {
+  it('enforces both the index digit limit and the content count boundary', () => {
+    expect(classifyRoute('GET', '/__mdx__/999999.js', 999999, false)).toEqual({ kind: 'not_found' })
+    expect(classifyRoute('GET', '/__mdx__/999999.js', 1000000, false)).toEqual({ kind: 'mdx', index: 999999 })
+    expect(classifyRoute('GET', '/__mdx__/1000000.js', 1000001, false)).toEqual({ kind: 'not_found' })
+  })
+})
