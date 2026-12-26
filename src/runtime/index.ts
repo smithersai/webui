@@ -7,6 +7,9 @@
  * Use it for approval flows, multi-option pickers, form submissions — any
  * point where the agent should resume reasoning based on a user choice.
  *
+ * The page does not load this file: it loads `SW_RUNTIME_MODULE` in `src/shell.ts`,
+ * a plain-JS copy. Change both together; `index.test.ts` runs the same cases on each.
+ *
  * @example
  * ```tsx
  * import { signal } from 'smithers-webui/runtime'
