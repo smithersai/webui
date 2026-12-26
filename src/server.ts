@@ -241,6 +241,9 @@ export async function startServer(opts: {
  * Externalizes `react`, `react-dom`, `react/jsx-runtime`, and the
  * `smithers-webui/*` paths — all of those resolve via the importmap in the
  * HTML shell. We only bundle the user's local imports.
+ *
+ * Rejects a layout without a default export, because the client mounts that
+ * export. The check parses the compiled module and never executes it.
  */
 async function buildApp(entryPath: string): Promise<string> {
   if (typeof Bun === 'undefined') throw new Error('buildApp requires Bun')
@@ -259,12 +262,25 @@ async function buildApp(entryPath: string): Promise<string> {
     ],
     minify: false,
     sourcemap: 'none',
+    // Preserve the bundler diagnostics for missing re-exports.
+    throw: false,
   })
   if (!result.success) {
     const msg = result.logs.map((l) => String(l)).join('\n')
     throw new Error(`buildApp failed: ${msg}`)
   }
-  const out = result.outputs[0]
-  if (!out) throw new Error('buildApp produced no output')
-  return await out.text()
+  // CSS and asset imports add outputs, so select the entry by kind.
+  const out = result.outputs.find((o) => o.kind === 'entry-point' && o.path.endsWith('.js'))
+  if (!out) throw new Error(`buildApp produced no JavaScript entry for ${entryPath}`)
+
+  const js = await out.text()
+  const { exports } = new Bun.Transpiler({ loader: 'js' }).scan(js)
+  if (!exports.includes('default')) {
+    const found = exports.length > 0 ? exports.join(', ') : 'none'
+    throw new Error(
+      `buildApp failed: ${entryPath} has no default export (found: ${found}). ` +
+        'Export the layout component as default, for example `export default function App({ mdx }) { ... }`.',
+    )
+  }
+  return js
 }

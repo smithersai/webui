@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { startServer, type ServerHandle } from './server.ts'
 import { LIMITS } from './security.ts'
 import { buildRequest, rawRequest } from '../test/raw.ts'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -116,6 +116,83 @@ describe('startServer: content routes', () => {
     expect(res.status).toBe(200)
     expect(res.body).toContain('layout-marker')
     expect((await get(s, '/__client__.js')).body).toContain("import App from '/__app__.js'")
+  })
+})
+
+describe('startServer: app layout exports', () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
+  })
+
+  async function layout(files: Record<string, string>) {
+    const dir = await mkdtemp(join(tmpdir(), 'smithers-webui-layout-'))
+    dirs.push(dir)
+    await Promise.all(Object.entries(files).map(([name, source]) => writeFile(join(dir, name), source)))
+    return join(dir, 'App.tsx')
+  }
+
+  const component = 'function App() { return "layout-marker" }\n'
+
+  it.each<[string, Record<string, string>]>([
+    ['a default declaration', { 'App.tsx': `export default ${component}` }],
+    ['a local alias', { 'App.tsx': `${component}export { App as default }\n` }],
+    [
+      'a re-exported default',
+      { 'App.tsx': "export { default } from './Layout.tsx'\n", 'Layout.tsx': `export default ${component}` },
+    ],
+    [
+      'a re-exported alias',
+      { 'App.tsx': "export { App as default } from './Layout.tsx'\n", 'Layout.tsx': `export ${component}` },
+    ],
+    [
+      'a layout with a CSS side output',
+      { 'App.tsx': `import './app.css'\nexport default ${component}`, 'app.css': '.app { color: red }\n' },
+    ],
+  ])('serves %s', async (_, files) => {
+    const s = await boot({ appPath: await layout(files) })
+    const { status, body } = await get(s, '/__app__.js')
+    expect(status).toBe(200)
+    expect(body).toContain('layout-marker')
+    expect(body).toMatch(/export\s+default\b|export\s*\{[^}]*\bas default\b/)
+  })
+
+  it('rejects a named-only layout and names the file, its exports, and the fix', async () => {
+    const appPath = await layout({
+      'App.tsx': `export ${component}export const hint = 'export default App'\n`,
+    })
+    const error = await boot({ appPath }).then(
+      () => undefined,
+      (e: Error) => e,
+    )
+    expect(error?.message).toContain(`${appPath} has no default export`)
+    expect(error?.message).toMatch(/found: .*\bApp\b/)
+    expect(error?.message).toContain('export default function App')
+  })
+
+  it('rejects a type-only default export', async () => {
+    const appPath = await layout({ 'App.tsx': 'export default interface App { mdx: string }' })
+    await expect(boot({ appPath })).rejects.toThrow(/default export/)
+  })
+
+  it('rejects a layout with no exports', async () => {
+    await expect(boot({ appPath: await layout({ 'App.tsx': component }) })).rejects.toThrow(/found: none/)
+  })
+
+  it('rejects a re-export of a missing default', async () => {
+    const appPath = await layout({
+      'App.tsx': "export { default } from './Layout.tsx'\n",
+      'Layout.tsx': `export ${component}`,
+    })
+    await expect(boot({ appPath })).rejects.toThrow(/default/)
+  })
+
+  it('does not execute the layout', async () => {
+    const appPath = await layout({
+      'App.tsx': `throw new Error('layout executed')\nexport default ${component}`,
+    })
+    const s = await boot({ appPath })
+    expect((await get(s, '/__app__.js')).body).toContain('layout executed')
   })
 })
 
