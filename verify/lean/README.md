@@ -2,11 +2,15 @@
 
 Machine-checked models of the pure security core, on Lean `4.35.0` with no dependencies beyond core Lean.
 
+Run all three commands from the repository root with the [pinned Lean toolchain](lean-toolchain), Python 3 and Bun available. The subshell keeps the working directory at the root for the audit and comparison.
+
 ```sh
-cd verify/lean && lake build --wfail     # proofs and the oracle; warnings fail
-python3 verify/lean/audit.py             # no sorry, standard axioms only (run from the repo root)
-bun fuzz/differential.ts                 # TypeScript versus the Lean oracle
+(cd verify/lean && lake build --wfail)
+python3 verify/lean/audit.py
+bun fuzz/differential.ts
 ```
+
+The build checks the proofs and creates the oracle. The [audit](audit.py) checks the axioms used by the proofs. The [comparison](../../fuzz/differential.ts) checks the TypeScript results against that oracle.
 
 | Module | Models | What is proved |
 | --- | --- | --- |
