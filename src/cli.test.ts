@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtemp, open } from 'node:fs/promises'
+import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -177,15 +177,23 @@ describe('smithers-webui --mcp', () => {
     const client = await connect()
     // A FIFO holds startup open until the client is gone. `r+` never blocks this end, and opening it
     // after the server has started keeps old Bun versions from passing the descriptor on.
-    const path = join(await mkdtemp(join(tmpdir(), 'smithers-webui-')), 'plan.mdx')
-    expect(Bun.spawnSync(['mkfifo', path]).exitCode).toBe(0)
-    const fifo = await open(path, 'r+')
-    client.render(1, path)
-    client.proc.stdin.end()
-    await Bun.sleep(250)
-    await fifo.write('# Late plan\n')
-    await fifo.close()
-    expect(await client.proc.exited).toBe(0)
+    const dir = await mkdtemp(join(tmpdir(), 'smithers-webui-'))
+    try {
+      const path = join(dir, 'plan.mdx')
+      expect(Bun.spawnSync(['mkfifo', path]).exitCode).toBe(0)
+      const fifo = await open(path, 'r+')
+      try {
+        client.render(1, path)
+        client.proc.stdin.end()
+        await Bun.sleep(250)
+        await fifo.write('# Late plan\n')
+      } finally {
+        await fifo.close()
+      }
+      expect(await client.proc.exited).toBe(0)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   }, 10000)
 
   it('lets SIGTERM end the server during a render that follows a failed one', async () => {

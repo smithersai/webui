@@ -86,7 +86,9 @@ After this `smithers-webui` is on `PATH`, so the agent invokes it directly inste
 
 ### Use as an MCP server (Claude Code, Codex, Cursor, Antigravity)
 
-`smithers-webui --mcp` exposes the CLI over stdio as a Model Context Protocol server (`incur`), exposing the `render` tool (`content`, `app`, `port`, `host`, `open`, `browser`, `windowSize`, `title`). A call runs until the window closes and then returns every event, including the user's signals; clients that send a progress token also get each event, starting with the `served` URL, as it happens. Disconnecting the client stops its pages. Note that over MCP stdio, pass MDX file paths via `content`; for zero-temp-file stdin piping, use the Agent Skill (`smithers-webui render << 'MDX'`).
+`smithers-webui --mcp` serves the `render` tool over stdio. Pass MDX file paths in `content`. The other options are `app`, `port`, `host`, `open`, `browser`, `windowSize` and `title`. For piped MDX, use the CLI directly (`smithers-webui render << 'MDX'`).
+
+The call returns all events, including the user's signals, when the window closes. Send a progress token to receive events as they happen, starting with the `served` URL. Disconnecting the client closes its pages.
 
 Auto-register with supported agents:
 
