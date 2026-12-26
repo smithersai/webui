@@ -118,3 +118,45 @@ describe('extractTitle', () => {
     expect(performance.now() - start).toBeLessThan(2000)
   })
 })
+
+describe('extractTitle: fence and line-ending rules', () => {
+  it('does not close a fence with a shorter run', () => {
+    expect(extractTitle('````md\n```\n# Example\n````\n# Real')).toBe('Real')
+  })
+
+  it('closes a fence with a longer run', () => {
+    expect(extractTitle('```\n# Example\n`````\n# Real')).toBe('Real')
+  })
+
+  it('does not close a fence with a run that has a text suffix', () => {
+    expect(extractTitle('```\n```ts\n# Example\n```\n# Real')).toBe('Real')
+  })
+
+  it('does not open a backtick fence whose info contains a backtick', () => {
+    expect(extractTitle('```not a fence```\n# Real')).toBe('Real')
+  })
+
+  it('opens a tilde fence whose info contains backticks and tildes', () => {
+    expect(extractTitle('~~~ md `x` ~~~\n# Example\n~~~\n# Real')).toBe('Real')
+  })
+
+  it('does not join following lines into the heading', () => {
+    expect(extractTitle('# Plan\ncontinued text\n# Second')).toBe('Plan')
+  })
+
+  it('closes a CRLF fence that has a trailing tab', () => {
+    expect(extractTitle('```md\r\n# Example\r\n```\t\r\n#\tReal\t\r\nbody')).toBe('Real')
+  })
+
+  it('ends a heading at a lone CR', () => {
+    expect(extractTitle('# Plan\rbody')).toBe('Plan')
+  })
+
+  it('does not take a title from the line after an empty CR-only heading', () => {
+    expect(extractTitle('#\rbody')).toBeNull()
+  })
+
+  it('skips fenced headings in a CR-only document', () => {
+    expect(extractTitle('```md\r# Example\r```\r#\tReal\rbody')).toBe('Real')
+  })
+})

@@ -133,6 +133,8 @@ The default reader uses Paper and follows the system dark mode preference. Custo
 
 To refresh the static shell styles, run `bun scripts/sync-paper.ts /path/to/smithers` against a checkout containing the pinned Paper revision. Review the generated CSS and follow the [SMT pin review](verify/smt/README.md#after-changing-a-pinned-function) when the shell changes.
 
+By default the window title comes from the first nonblank document, reading stdin before files. Only a nonempty `#` heading at the start of a line outside a code fence counts. The closing fence must use the same marker, be at least as long as the opener and have only spaces or tabs after it. If the document has no such heading, the title is `smithers-webui`. Use `--title` to override it.
+
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.
 - **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`). The typed components and MDX renderer share the same styles. Buttons use a visible keyboard outline, respect reduced motion, and keep disabled states visually distinct.
 - **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream.

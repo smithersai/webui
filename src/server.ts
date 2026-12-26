@@ -92,8 +92,8 @@ export async function startServer(opts: {
   const compiled = await Promise.all(
     sources.map(async (s) => ({ ...s, js: await compileMdx(s.source) })),
   )
-  const titleFromMdx = sources[0] ? extractTitle(sources[0].source) : null
-  const title = opts.title ?? titleFromMdx ?? 'smithers-webui'
+  const primary = sources.find(({ source }) => source.trim().length > 0)
+  const title = opts.title ?? (primary && extractTitle(primary.source)) ?? 'smithers-webui'
 
   const appJs = opts.appPath ? await buildApp(resolvePath(opts.appPath)) : null
 

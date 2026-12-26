@@ -9,7 +9,7 @@ export type RenderOptions = {
   /** Inline MDX source — typically read from stdin. Rendered first when both `stdin` and `content` are given. */
   stdin?: string | undefined
   /**
-   * Zero or more MDX file paths. The first source (stdin or path) is the "primary" — its first
+   * Zero or more MDX file paths. The first nonblank source (stdin or path) is the "primary" — its first
    * `# heading` becomes the window title.
    */
   content?: string[] | undefined

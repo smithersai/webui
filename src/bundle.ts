@@ -53,36 +53,37 @@ function assertModule(js: string): void {
  */
 export function extractTitle(source: string): string | null {
   let start = 0
-  let fence = 0
-  while (start <= source.length) {
-    let end = source.indexOf('\n', start)
-    if (end < 0) end = source.length
-    const marker = fenceMarker(source, start, end)
-    if (marker !== 0) {
-      if (fence === 0) fence = marker
-      else if (fence === marker) fence = 0
-    } else if (fence === 0 && source.charCodeAt(start) === 35 && end > start + 1) {
+  let marker = 0
+  let width = 0
+  while (start < source.length) {
+    let end = start
+    while (end < source.length && source.charCodeAt(end) !== 10 && source.charCodeAt(end) !== 13) end += 1
+
+    let i = start
+    while (i < end && i - start < 3 && source.charCodeAt(i) === 32) i += 1
+    const c = source.charCodeAt(i)
+    if (c === 96 || c === 126) {
+      let run = 1
+      while (i + run < end && source.charCodeAt(i + run) === c) run += 1
+      if (run >= 3 && marker === 0) {
+        // A backtick fence cannot have a backtick in its info string.
+        if (c !== 96 || !source.slice(i + run, end).includes('`')) {
+          marker = c
+          width = run
+        }
+      } else if (c === marker && run >= width) {
+        i += run
+        while (i < end && (source.charCodeAt(i) === 32 || source.charCodeAt(i) === 9)) i += 1
+        if (i === end) marker = 0
+      }
+    } else if (marker === 0 && i === start && c === 35 && end > start + 1) {
       if (/\s/.test(source.charAt(start + 1))) {
         const title = source.slice(start + 1, end).trim()
         if (title.length > 0) return title
       }
     }
     start = end + 1
+    if (source.charCodeAt(end) === 13 && source.charCodeAt(start) === 10) start += 1
   }
   return null
-}
-
-/**
- * The fence character (`` ` `` = 96 or `~` = 126) when the line in
- * `[start, end)` opens or closes a fenced code block, else 0. A fence line is
- * up to three spaces followed by at least three of the same fence character.
- */
-function fenceMarker(source: string, start: number, end: number): number {
-  let i = start
-  while (i < end && i - start < 3 && source.charCodeAt(i) === 32) i += 1
-  const c = source.charCodeAt(i)
-  if (c !== 96 && c !== 126) return 0
-  let run = 0
-  while (i + run < end && source.charCodeAt(i + run) === c) run += 1
-  return run >= 3 ? c : 0
 }
