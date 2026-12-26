@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { connect } from 'node:net'
 import { renderEvents } from './render.ts'
 import type { RenderEvent } from './types.ts'
 import { writeFile, mkdtemp } from 'node:fs/promises'
@@ -232,4 +233,110 @@ describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
   it('rejects when there is no content', async () => {
     await expect(renderEvents({ open: false }).next()).rejects.toThrow(/No content provided/)
   })
+})
+
+/** Try a fresh TCP connection, so a pooled HTTP connection cannot mask the listener's state. */
+const probe = (port: number) =>
+  new Promise<string>((resolve) => {
+    const socket = connect({ host: '127.0.0.1', port })
+    socket.on('connect', () => {
+      socket.destroy()
+      resolve('accepting')
+    })
+    socket.on('error', (err: Error & { code?: string | undefined }) => {
+      socket.destroy()
+      resolve(err.code ?? err.message)
+    })
+  })
+
+describe.skipIf(!hasBun)('renderEvents with a paused consumer (Bun integration)', () => {
+  const cleanups: (() => unknown)[] = []
+
+  // Runs even when a test times out with a generator read still pending.
+  afterEach(async () => {
+    for (const fn of cleanups.splice(0).reverse()) await fn()
+  })
+
+  it('skips a pending browser launch when aborted at served', async () => {
+    const abort = new AbortController()
+    const gen = renderEvents({ stdin: '# Plan', abort: abort.signal })
+    const spawn = vi.spyOn(Bun, 'spawn').mockImplementation(() => {
+      throw new Error('unexpected browser launch')
+    })
+    try {
+      expect((await gen.next()).value).toMatchObject({ event: 'served' })
+      abort.abort()
+      expect((await gen.next()).value).toEqual({ event: 'closed', reason: 'signal' })
+      expect(spawn).not.toHaveBeenCalled()
+    } finally {
+      spawn.mockRestore()
+      await gen.return(undefined)
+    }
+  })
+
+  const ends = [
+    { end: 'abort', reason: 'signal' },
+    { end: 'timeout', reason: 'timeout' },
+    { end: 'window', reason: 'window' },
+  ] as const
+  const cases = (['served', 'signal'] as const).flatMap((pause) => ends.map((e) => ({ pause, ...e })))
+
+  it.each(cases)(
+    'stops listening on $end while paused at $pause, then delivers the backlog once',
+    async ({ pause, end, reason }) => {
+      const abort = new AbortController()
+      const gen = renderEvents({
+        stdin: '# x\n',
+        open: false,
+        abort: abort.signal,
+        // Allow time for the loopback requests before testing timeout.
+        closeAfterMs: end === 'timeout' ? 1_500 : undefined,
+      })
+      cleanups.push(async () => {
+        abort.abort() // releases a pending read, so return() cannot hang behind it
+        await gen.return(undefined)
+      })
+
+      const first = await gen.next()
+      if (first.done || first.value.event !== 'served') throw new Error('expected served first')
+      const { url, port } = first.value
+      const token = await tokenOf(url)
+
+      // Every case holds a live window. Stopping the server disconnects it,
+      // which must not replace the original end reason with `window`.
+      const ws = new WebSocket(`${url.replace('http', 'ws')}/__live__?t=${token}`)
+      cleanups.push(() => ws.close())
+      await new Promise<void>((resolve, reject) => {
+        ws.addEventListener('open', () => resolve())
+        ws.addEventListener('error', () => reject(new Error('liveness socket failed')))
+      })
+
+      const post = async (i: number) => expect((await send(url, token, 'pick', i)).status).toBe(200)
+      const signal = (i: number) => ({ event: 'signal', name: 'pick', payload: i })
+
+      await post(0)
+      await post(1)
+      // Pausing at signal 0 leaves signal 1 in the generator's drained batch
+      // and signals 2 to 4 in the server queue.
+      if (pause === 'signal') expect(await gen.next()).toEqual({ done: false, value: signal(0) })
+      for (let i = 2; i < 5; i++) await post(i)
+      expect(await probe(port)).toBe('accepting')
+
+      if (end === 'abort') abort.abort()
+      if (end === 'window') ws.close()
+
+      // No generator read happens between the end and this assertion.
+      await vi.waitFor(async () => expect(await probe(port)).toBe('ECONNREFUSED'), {
+        timeout: 5_000,
+        interval: 50,
+      })
+
+      const rest: RenderEvent[] = []
+      for await (const e of gen) rest.push(e)
+      const pending = pause === 'served' ? [0, 1, 2, 3, 4] : [1, 2, 3, 4]
+      expect(rest).toEqual([...pending.map(signal), { event: 'closed', reason }])
+      expect(await gen.next()).toEqual({ done: true, value: undefined })
+    },
+    15_000,
+  )
 })

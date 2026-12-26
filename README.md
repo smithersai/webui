@@ -142,6 +142,8 @@ By default the window title comes from the first nonblank document, reading stdi
 
 `render` ends with `closed` and a `reason`: `window` (the last window closed), `signal` (SIGINT or SIGTERM), or `timeout`. Every signal the server accepted is emitted before `closed`.
 
+For library consumers, `closeAfterMs` starts when the server is ready. Aborting, timing out or closing the last connected window stops the listener even while the caller pauses between events. On resume, the stream delivers queued signals in order followed by one `closed` event.
+
 ## Security model
 
 The server binds `127.0.0.1` by default and treats every other page in the user's browser as hostile. Full audit: [SAFETY.md](./SAFETY.md).
