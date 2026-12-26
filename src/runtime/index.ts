@@ -16,10 +16,10 @@
  * <button onClick={() => signal('approve', { plan: 'A' })}>Approve plan A</button>
  * ```
  */
-export function signal(name: string, payload?: unknown): Promise<void> {
+export async function signal(name: string, payload?: unknown): Promise<void> {
   const w = globalThis as unknown as { __smithers_signal__?: (n: string, p: unknown) => Promise<unknown> }
   if (typeof w.__smithers_signal__ !== 'function') {
-    return Promise.reject(new Error('signal() called outside the smithers-webui runtime'))
+    throw new Error('signal() called outside the smithers-webui runtime')
   }
-  return w.__smithers_signal__(name, payload).then(() => undefined)
+  await w.__smithers_signal__(name, payload)
 }

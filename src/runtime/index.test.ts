@@ -7,7 +7,7 @@ const bridge = globalThis as unknown as Bridge
 
 /** Load the browser-side `signal` from the module text the server sends, with `window` supplied. */
 function loadServed(): typeof signal {
-  const body = SW_RUNTIME_MODULE.replace(/^export function/m, 'function')
+  const body = SW_RUNTIME_MODULE.replace(/^export /m, '')
   return new Function('window', `${body}\nreturn signal`)(globalThis)
 }
 
@@ -37,6 +37,29 @@ describe.each([
       ['approve', { plan: 'A' }],
       ['reject', undefined],
     ])
+  })
+
+  it('rejects payload serialization errors through the returned promise', async () => {
+    bridge.__smithers_signal__ = (name, payload) => Promise.resolve(JSON.stringify({ name, payload }))
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    for (const payload of [{ bytes: 1n }, circular]) {
+      const error = await signal('size', payload).catch((cause: unknown) => cause)
+      expect(error).toBeInstanceOf(TypeError)
+    }
+    await expect(signal('retry', { bytes: '1' })).resolves.toBeUndefined()
+  })
+
+  it('preserves the thrown bridge error and calls the bridge synchronously', async () => {
+    let called = false
+    const error = new Error('bridge failed')
+    bridge.__smithers_signal__ = () => {
+      called = true
+      throw error
+    }
+    const posted = signal('send')
+    expect(called).toBe(true)
+    await expect(posted).rejects.toBe(error)
   })
 
   it('propagates a failed post', async () => {

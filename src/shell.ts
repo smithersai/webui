@@ -204,9 +204,9 @@ export function Badge({ variant = 'neutral', className = '', ...rest }) {
 
 // Browser-side `smithers-webui/runtime` module — exposes `signal()`.
 /** Browser-side `smithers-webui/runtime` module source. */
-export const SW_RUNTIME_MODULE = `export function signal(name, payload) {
+export const SW_RUNTIME_MODULE = `export async function signal(name, payload) {
   if (typeof window.__smithers_signal__ !== 'function')
-    return Promise.reject(new Error('signal() called outside the smithers-webui runtime'))
-  return window.__smithers_signal__(name, payload).then(() => undefined)
+    throw new Error('signal() called outside the smithers-webui runtime')
+  await window.__smithers_signal__(name, payload)
 }
 `

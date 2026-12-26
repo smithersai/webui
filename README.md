@@ -139,7 +139,7 @@ By default the window title comes from the first nonblank document, reading stdi
 
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.
 - **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`). The typed components and MDX renderer share the same styles. Buttons use a visible keyboard outline, respect reduced motion, and keep disabled states visually distinct.
-- **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream.
+- **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream. It returns a promise. Catch a rejected promise to handle payload serialization errors, failed requests or refused signals.
 - **Server signal iterator** — After `await server.stop()`, `server.signals` delivers remaining buffered signals in order and ends. Concurrent readers share the queue. Each signal goes to one reader.
 - **Library exports (`smithers-webui`):** `renderEvents`, `startServer`, `resolveBrowserCommand`, `compileMdx`, `extractTitle`, plus the pure security core the server is built from: `classifyRoute`, `parseIndex`, `authorize`, `livenessStep`, `createSignalQueue`, `escapeHtml`, `createToken`, `tokensEqual`, `isAllowedHost`, `isAllowedOrigin`, `displayHost`, `isValidBindHost`, `parseWindowSize`, `normalizeSignalName`, and `LIMITS`.
 
