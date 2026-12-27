@@ -38,7 +38,7 @@ function Review({ labels, children }: { labels: Labels; children: ReactNode }) {
   return (
     <>
       <Card>
-        <article className="prose max-w-none">
+        <article className="prose sm-document max-w-none">
           {children}
         </article>
       </Card>

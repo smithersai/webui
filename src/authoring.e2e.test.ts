@@ -14,6 +14,8 @@ describe('offline document authoring from source to static page', () => {
     const Page = await documentPage(source)
     const html = render(h(App, { mdx: [(props) => h(Page, props)] }))
     expect(html).toContain('<h1>' + extractTitle(source) + '</h1>')
+    // The shell maps typography colors on .prose.sm-document itself.
+    expect(html).toContain('<article class="prose sm-document max-w-none">')
     expect(html.match(/<tr>/g)).toHaveLength(4)
     expect(html).toMatch(/<article[\s\S]*<table>[\s\S]*<\/article>[\s\S]*Awaiting approval[\s\S]*Reject[\s\S]*Approve/)
   })

@@ -20,7 +20,7 @@ committed: numbers quoted in the root README come from a recorded run.
 | Name | Operation | Path |
 | --- | --- | --- |
 | `compile-mdx-small` | `compileMdx` on `examples/plan/plan.mdx` | warm |
-| `compile-mdx-large` | `compileMdx` on that plan repeated to at least 64 KiB of GFM tables | warm |
+| `compile-mdx-large` | `compileMdx` on one plan layout with its Markdown body repeated to at least 64 KiB | warm |
 | `shell-render` | `renderShell` + `escapeHtml` on a hostile 4 KiB title | warm, batched |
 | `route-authorize` | `classifyRoute` + `isAllowedHost` + `isAllowedOrigin` + `tokensEqual` + `authorize` over a fixed 32-request corpus | warm, batched |
 | `server-startup-cold` | `startServer` → first `GET /` → `stop()` on a fresh server | cold |

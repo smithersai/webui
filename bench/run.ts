@@ -133,8 +133,13 @@ const binPath = fileURLToPath(new URL('../src/bin.ts', import.meta.url))
 const plan = await Bun.file(`${here}../examples/plan/plan.mdx`).text()
 
 const smallMdx = plan
-let largeMdx = ''
-for (let i = 0; largeMdx.length < 64 * 1024; i++) largeMdx += `${plan.replace('# Refactor plan', `# Refactor plan ${i}`)}\n\n`
+// An MDX module can export only one layout. Repeat just the Markdown.
+const start = plan.search(/^# Refactor plan$/m)
+if (start < 0) throw new Error('Missing plan heading in the MDX benchmark fixture')
+const body = plan.slice(start)
+let largeMdx = plan.slice(0, start)
+for (let i = 0; Buffer.byteLength(largeMdx) < 64 * 1024; i++)
+  largeMdx += `${body.replace('# Refactor plan', `# Refactor plan ${i}`)}\n\n`
 
 const smallRef = await compileMdx(smallMdx)
 const largeRef = await compileMdx(largeMdx)
@@ -208,7 +213,7 @@ let seq = 0
 const benches: Bench[] = [
   {
     name: 'compile-mdx-small',
-    what: `compileMdx, ${smallMdx.length} B plan (warm)`,
+    what: `compileMdx, ${Buffer.byteLength(smallMdx)} B plan (warm)`,
     batch: 1,
     samples: quick ? 10 : 20,
     warmup: 10,
@@ -218,7 +223,7 @@ const benches: Bench[] = [
   },
   {
     name: 'compile-mdx-large',
-    what: `compileMdx, ${largeMdx.length} B GFM doc (warm)`,
+    what: `compileMdx, ${Buffer.byteLength(largeMdx)} B GFM doc (warm)`,
     batch: 1,
     samples: 2,
     warmup: 2,
