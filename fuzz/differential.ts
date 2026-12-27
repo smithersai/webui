@@ -21,6 +21,7 @@ import {
   tokensEqual,
 } from '../src/security.ts'
 import { createSignalQueue } from '../src/signals.ts'
+import { waiterCases } from './waiters.ts'
 import { arg, createRng, fromUnits, units, type Rng } from './prng.ts'
 import { existsSync } from 'node:fs'
 import { unlink } from 'node:fs/promises'
@@ -222,9 +223,12 @@ const generators: Record<string, (r: Rng) => Case> = {
 }
 
 const rng = createRng(seed)
-const cases: (Case & { target: string })[] = []
+const cases: (Case & { target: string; replay?: string })[] = []
 for (const [target, gen] of Object.entries(generators))
   for (let i = 0; i < iterations; i++) cases.push({ target, ...gen(rng) })
+
+// One paired async schedule per 100 scalar iterations, rounded up.
+for (const vector of await waiterCases(seed, Math.ceil(iterations / 100))) cases.push(vector)
 
 const input = join(tmpdir(), `webui-differential-${process.pid}.txt`)
 await Bun.write(input, `${cases.map((c) => c.query).join('\n')}\n`)
@@ -250,7 +254,7 @@ for (let i = 0; i < cases.length; i++) {
   if (answers[i] === c.want) continue
   mismatches += 1
   if (mismatches <= 10)
-    console.error(`MISMATCH ${c.target}\n  query: ${c.query}\n  ts:    ${c.want}\n  lean:  ${answers[i]}`)
+    console.error(`MISMATCH ${c.target} ${c.replay ?? ''}\n  query: ${c.query}\n  ts:    ${c.want}\n  lean:  ${answers[i]}`)
 }
 
 for (const [target, n] of Object.entries(perTarget)) console.log(`  ${target.padEnd(18)} ${n} vectors`)

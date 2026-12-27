@@ -189,6 +189,8 @@ Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux co
 | MDX fuzz | `fuzz/mdx.ts`: adversarial documents through compile, title, shell, and startup | 10,006 documents, 0 failures |
 | Benchmarks | [bench/run.ts](./bench/README.md): interleaved rounds, parity-checked | 8 benchmarks, 61,290 parity checks, 0 mismatches |
 
+The [waiter campaign](./fuzz/README.md#signal-waiters) extends the differential check beyond the recorded sample above. It checks which callers wake after each turn on two independent queues, including immediate registration on a nonempty queue, rearming after a drain and refused pushes at zero capacity.
+
 The SMT suite fails closed: a changed pin, a changed pinned function, a stale proof file, or a missing solver each exit non-zero, and `scripts/gates.sh` confirms a mutated pin is rejected.
 
 ### Plan example byte budget

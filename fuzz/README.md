@@ -20,6 +20,14 @@ bun fuzz/mdx.ts          [--iterations N] [--seed S]
 
 The Lean model works on lists of UTF-16 code units, which is what `charCodeAt` gives the TypeScript. Lone surrogates and non-ASCII units go through both sides unchanged.
 
+## Signal waiters
+
+Run `bun run verify:lean` and then `bun fuzz/differential.ts --iterations 1000 --seed 24301`. Two fixed schedules and one seeded schedule per 100 iterations (rounded up) each produce two `signalWaiters` vectors. The example runs 12 schedules and should report 24 waiter vectors with zero mismatches. Replay the printed schedule seed with `bun fuzz/differential.ts --iterations 1 --seed 24301`, replacing 24301 as needed. Both fixed schedules always run.
+
+Each turn interleaves wait, push, shift and drain on two real queues. Lowercase `w p s d` acts on the first queue and uppercase on the second. A single microtask checkpoint after each turn observes callbacks without awaiting any waiter. Each queue's projected trace goes to Lean independently. The check compares the size, refusal count and ordered lists of resolved and pending registration IDs at every checkpoint. The existing queue target separately checks payload delivery.
+
+The Lean invariant covers arbitrary finite traces for one queue. The paired schedules test isolation and promise timing in Bun. They do not prove scheduling fairness or bound how long a caller may wait without a successful push.
+
 ## CI
 
 `.github/workflows/fuzz.yml` runs all three on every push and pull request with a fixed seed, and nightly at 20 times the size with a time-derived seed.

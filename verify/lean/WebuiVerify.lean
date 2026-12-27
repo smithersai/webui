@@ -5,5 +5,6 @@ import WebuiVerify.Host
 import WebuiVerify.Route
 import WebuiVerify.Liveness
 import WebuiVerify.SignalQueue
+import WebuiVerify.Waiters
 import WebuiVerify.WindowSize
 import WebuiVerify.Session

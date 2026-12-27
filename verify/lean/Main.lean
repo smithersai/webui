@@ -86,6 +86,24 @@ def queueOps (cap : Nat) (ts : List String) : String :=
         go s' rest (showBool (s'.accepted.length != s.accepted.length) :: out)
   String.intercalate ";" (go SignalQueue.empty ts [])
 
+/-- A single queue projection of a two-queue schedule. Checkpoints
+    record waiter identities and FIFO counters after one microtask turn. -/
+def waiterOps (cap : Nat) (ts : List String) : String :=
+  let rec go (s : Waiters.State) (ts : List String) (out : List String) : List String :=
+    match ts with
+    | [] => out.reverse
+    | "c" :: rest =>
+      let ids := "[" ++ showNums s.resolved ++ "][" ++ showNums s.pending ++ "]"
+      go s rest ((s!"{s.queue.items.length}/{s.queue.refused}" ++ ids) :: out)
+    | t :: rest =>
+      let op : Waiters.Op := match t with
+        | "w" => .wait
+        | "s" => .shift
+        | "d" => .drain
+        | _ => .push ((t.toNat?).getD 0)
+      go (Waiters.step cap s op) rest out
+  String.intercalate ";" (go Waiters.empty ts [])
+
 def respond (line : String) : String :=
   match line.splitOn " " with
   | "E" :: rest => showNums (Escape.escape (nums rest))
@@ -114,6 +132,7 @@ def respond (line : String) : String :=
     let events := (nums rest).map (fun n => if n == 0 then Liveness.Event.opn else Liveness.Event.cls)
     let s := Liveness.run Liveness.init events
     s!"{s.live} {showBool s.ever} {showBool s.closed}"
+  | "P" :: cap :: rest => waiterOps ((cap.toNat?).getD 0) rest
   | "Q" :: cap :: rest => queueOps ((cap.toNat?).getD 0) rest
   | "W" :: rest =>
     match WindowSize.parseWindowSize (nums rest) with
