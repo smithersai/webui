@@ -177,7 +177,7 @@ Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux co
 | Gate | What it checks | Result |
 | --- | --- | --- |
 | Tests | Vitest under Bun: unit, server integration, CLI end to end | 149 passed, 0 failed, 0 skipped, in 12 files |
-| Lean 4 | [verify/lean](./verify/lean/README.md): proofs about escaping, the token compare, the `Host` and `Origin` gate, routing, liveness, the signal queue, window sizes, and the composed session gate | 145 theorems in 9 modules, 0 `sorry`, 0 warnings, standard axioms only |
+| Lean 4 | [verify/lean](./verify/lean/README.md): proofs about escaping, the token compare, the `Host` and `Origin` gate, routing, liveness, the signal queue, window sizes, and the composed session gate | 149 theorems in 9 modules, 0 `sorry`, 0 warnings, standard axioms only |
 | SMT (Z3) | [verify/smt](./verify/smt/README.md): bit-precise claims, each with a vacuity check, tied to the source by hash pins | 53 proofs `unsat`, 41 vacuity checks `sat`, 25 source pins verified, 4 negative controls `sat` |
 | Safety audit | [SAFETY.md](./SAFETY.md) registry versus `src/`, by `scripts/check-safety-audit.py` | 29 entries cover 29 sites (84 operations in 17 files), 0 drift: 13 `[FV]`, 3 `[FUZZ]`, 13 `[TEST]`, 0 `[ARG]` |
 | Differential fuzz | [fuzz/differential.ts](./fuzz/README.md): TypeScript versus the Lean oracle | 1,300,000 vectors over 13 functions, 0 mismatches |

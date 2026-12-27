@@ -169,11 +169,21 @@ theorem stopped_reads_fifo (s : State) :
     have tail : (shift s).items = xs := by simp [shift, h]
     simp [stoppedReads, h, ih (shift s) tail]
 
+/-- The consumer may pause partway through a drained batch. Emitting the pending
+    part before reading the stopped queue accounts for all accepted signals in order. -/
+theorem stopped_reads_with_pending_batch {cap : Nat} {s : State} (h : Good cap s)
+    (seen pending : List Nat) (hs : s.delivered = seen ++ pending) :
+    seen.map some ++ pending.map some ++ stoppedReads (s.items.length + 1) s =
+      s.accepted.map some ++ [none] := by
+  rw [stopped_reads_fifo, h.1, hs]
+  simp only [List.map_append, List.append_assoc]
+
 /-- Every accepted signal that a consumer has not yet read precedes EOF. -/
 theorem stopped_reads_complete (cap : Nat) (ops : List Op) :
     let s := run cap empty ops
     s.delivered.map some ++ stoppedReads (s.items.length + 1) s =
       s.accepted.map some ++ [none] := by
-  simp only [stopped_reads_fifo, no_loss, List.map_append, List.append_assoc]
+  have h := good_run cap ops empty (good_empty cap)
+  simpa using stopped_reads_with_pending_batch h (run cap empty ops).delivered [] (by simp)
 
 end WebuiVerify.SignalQueue
