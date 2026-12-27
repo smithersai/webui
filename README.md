@@ -23,7 +23,11 @@ The `smithers-webui` skill and CLI render **React + MDX in a browser window**. A
 
 ## Quickstart
 
-After [installation](#installation), pipe this plan to the CLI.
+Install [Bun](https://bun.sh/) 1.3.0 or newer and put `bun` on `PATH`. Even `npx smithers-webui` starts the CLI through Bun. For `npx`, use Node.js 22 or newer with npm.
+
+The server runs locally. The browser needs HTTPS access to `esm.sh` for React 19 and `cdn.tailwindcss.com` for Tailwind CSS and its typography plugin. If the window is blank or unstyled, check that the browser can reach those hosts.
+
+After [global installation](#install-globally-for-faster-startup), pipe this plan to the CLI. For a one-off run, replace `smithers-webui render` with `npx smithers-webui render`.
 
 ```sh
 smithers-webui render << 'MDX'
@@ -127,7 +131,7 @@ If you installed globally (`npm i -g smithers-webui`), replace `"command": "npx"
 
 ## CLI & exports
 
-`smithers-webui render` reads MDX from piped stdin (preferred) or `--content <path>` (repeatable), bundles it with React 19 and Tailwind CSS, starts a local `127.0.0.1` server, opens a browser window, and streams events (`served`, `opened` / `open_failed`, `signal`, `closed`; pass `--format jsonl` for machine-readable lines). If neither stdin nor `--content` is provided, it emits an `error` event and exits.
+`smithers-webui render` reads MDX from piped stdin (preferred) or `--content <path>` (repeatable), compiles it to JavaScript, starts a local `127.0.0.1` server, opens a browser window, and streams events (`served`, `opened` / `open_failed`, `signal`, `closed`; pass `--format jsonl` for machine-readable lines). If neither stdin nor `--content` is provided, it emits an `error` event and exits.
 
 The default reader uses Paper and follows the system dark mode preference. Custom `--app` layouts keep the light canvas unless they opt into the reader styles with a top-level `.sm-document` element.
 
@@ -243,8 +247,10 @@ Requires Bun `>= 1.3.0` (and Node `>= 22` for `npx` / release scripts).
 bun install
 bun run check:types   # tsc --noEmit
 bun run test:run      # vitest run, under Bun
-bun run example:plan  # render examples/plan/plan.mdx
+bun run example:plan  # render plan.mdx with its interactive App.tsx layout
 ```
+
+In the example window, select **Reject** or **Approve**. Both buttons pause while the decision is sent. After the CLI prints a `signal` event named `reject` or `approve`, the buttons stay disabled. If delivery fails, the page offers a retry. Close the window to stop the server.
 
 Verification needs `python3`, `z3`, and Lean 4 (`elan`) as well:
 

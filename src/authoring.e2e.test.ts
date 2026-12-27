@@ -2,7 +2,7 @@ import { createElement as h, type ReactNode } from 'react'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { Badge, Button, Card } from 'smithers-webui/ui'
 import { describe, expect, it } from 'vitest'
-import App from '../examples/plan/App.tsx'
+import App, { createDecision } from '../examples/plan/App.tsx'
 import { documentPage, markup } from '../test/document.ts'
 import { extractTitle } from './bundle.ts'
 
@@ -12,10 +12,10 @@ describe('offline document authoring from source to static page', () => {
   it('presents the shipped plan with its table, status and decision controls', async () => {
     const source = await Bun.file(new URL('../examples/plan/plan.mdx', import.meta.url)).text()
     const Page = await documentPage(source)
-    const html = render(h(App, { mdx: [() => h(Page)] }))
+    const html = render(h(App, { mdx: [(props) => h(Page, props)] }))
     expect(html).toContain('<h1>' + extractTitle(source) + '</h1>')
     expect(html.match(/<tr>/g)).toHaveLength(4)
-    expect(html).toMatch(/awaiting approval[\s\S]*<article[\s\S]*<table>[\s\S]*<\/article>[\s\S]*Reject[\s\S]*Approve/)
+    expect(html).toMatch(/<article[\s\S]*<table>[\s\S]*<\/article>[\s\S]*Awaiting approval[\s\S]*Reject[\s\S]*Approve/)
   })
 
   it('keeps the first plan active when the consumer receives multiple documents', async () => {
@@ -25,10 +25,37 @@ describe('offline document authoring from source to static page', () => {
     expect(html).not.toContain('Archived')
   })
 
-  it('retains the example controls when no content is supplied', () => {
-    const html = render(h(App, { mdx: [] }))
-    expect(html).toMatch(/<article [^>]*><\/article>/)
-    expect(html.match(/<button /g)).toHaveLength(2)
+  it('does not offer a decision without a plan', () => {
+    expect(render(h(App, { mdx: [] }))).not.toContain('<button')
+  })
+
+  it.each(['approve', 'reject'] as const)('locks out competing decisions before and after %s', async (choice) => {
+    const request = Promise.withResolvers<void>()
+    const calls: unknown[] = []
+    const states: string[] = []
+    const decide = createDecision((...args) => {
+      calls.push(args)
+      return request.promise
+    }, (state) => states.push(state))
+
+    const sent = decide(choice)
+    await decide(choice === 'approve' ? 'reject' : 'approve')
+    expect(states).toEqual(['pending'])
+    request.resolve()
+    await sent
+    await decide(choice)
+    expect(states).toEqual(['pending', choice === 'approve' ? 'approved' : 'rejected'])
+    expect(calls).toEqual([[choice, {}]])
+  })
+
+  it('allows a retry after delivery fails without claiming the first decision succeeded', async () => {
+    const states: string[] = []
+    const decide = createDecision(async (choice) => {
+      if (choice === 'reject') throw new Error('HTTP 429')
+    }, (state) => states.push(state))
+    await decide('reject')
+    await decide('approve')
+    expect(states).toEqual(['pending', 'error', 'pending', 'approved'])
   })
 
   it('loads UI primitives through the published import path in authored MDX', async () => {

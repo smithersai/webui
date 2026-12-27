@@ -68,7 +68,7 @@
     "fuzz": "bun fuzz/differential.ts && bun fuzz/protocol.ts && bun fuzz/mdx.ts",
     "bench": "bun bench/run.ts",
     "gates": "scripts/gates.sh",
-    "example:plan": "bun src/bin.ts render --content examples/plan/plan.mdx",
+    "example:plan": "bun src/bin.ts render --content examples/plan/plan.mdx --app examples/plan/App.tsx",
     "release": "node scripts/publish.mjs",
     "prepublishOnly": "bun run check:types && bun run test:run"
   },

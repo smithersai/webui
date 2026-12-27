@@ -260,6 +260,7 @@ async function buildApp(entryPath: string): Promise<string> {
       'smithers-webui/ui',
       'smithers-webui/runtime',
     ],
+    jsx: { development: false },
     minify: { whitespace: true },
     sourcemap: 'none',
     // Preserve the bundler diagnostics for missing re-exports.

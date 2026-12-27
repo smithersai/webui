@@ -1,6 +1,19 @@
+export default function Layout({ Review, children }) {
+  if (!Review) return children
+  return <Review labels={{
+    waiting: 'Awaiting approval',
+    pending: 'Sending decision…',
+    approved: 'Approval sent',
+    rejected: 'Rejection sent',
+    error: 'Could not confirm delivery. Try again.',
+    reject: 'Reject',
+    approve: 'Approve',
+  }}>{children}</Review>
+}
+
 # Refactor plan
 
-We're cleaning up auth. Three phases.
+Review the three phases of the authentication refactor.
 
 | Phase | What | Effort | Risk |
 | ----- | ---- | ------ | ---- |

@@ -75,3 +75,14 @@ describe('ui components', () => {
     }
   })
 })
+
+it('keeps nested strong and code in control colors while preserving Card typography', () => {
+  for (const components of [{ Button, Badge, Card }, loadServed()]) {
+    for (const name of ['Button', 'Badge', 'Card'] as const) {
+      const nested = createElement('strong', null, createElement('code', null, 'Build'))
+      const { classes, rest } = shape(createElement(components[name] as Component, null, nested))
+      expect(rest).toContain('<strong><code>Build</code></strong>')
+      expect(classes.includes('not-prose')).toBe(name !== 'Card')
+    }
+  }
+})

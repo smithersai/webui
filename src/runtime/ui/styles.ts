@@ -7,7 +7,7 @@
  */
 export const ui = {
   button:
-    'inline-flex min-h-[var(--sm-target)] max-w-full items-center justify-center gap-2 ' +
+    'not-prose inline-flex min-h-[var(--sm-target)] max-w-full items-center justify-center gap-2 ' +
     'rounded-[var(--sm-control)] px-4 py-2 text-center text-sm font-medium leading-5 [overflow-wrap:anywhere] ' +
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ' +
     'focus-visible:outline-[color:var(--sm-focus)] motion-safe:transition-colors motion-safe:duration-150 ' +
@@ -31,8 +31,8 @@ export const ui = {
     'max-sm:[&_table:not([class])]:block max-sm:[&_table:not([class])]:overflow-x-auto ' +
     'max-sm:[&_table:not([class])]:[overflow-wrap:break-word]',
   badge:
-    'inline-flex max-w-full items-center rounded-full align-middle bg-[var(--sm-wash)] px-2.5 py-0.5 text-xs ' +
-    'font-medium leading-5 [overflow-wrap:anywhere]',
+    'not-prose inline-flex max-w-full items-center rounded-full align-middle bg-[var(--sm-wash)] px-2.5 py-0.5 ' +
+    'text-xs font-medium leading-5 [overflow-wrap:anywhere]',
   badges: {
     info: 'text-[color:var(--sm-ran)]',
     success: 'text-[color:var(--sm-success)]',

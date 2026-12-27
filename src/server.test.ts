@@ -124,6 +124,9 @@ describe('startServer: content routes', () => {
       gzip += compressed
     }
     console.log(JSON.stringify({ example: 'plan', files, raw, gzip, excludes: ['esm.sh', 'cdn.tailwindcss.com'] }))
+    const layout = await (await fetch(s.url + '/__app__.js')).text()
+    expect(layout).toContain('react/jsx-runtime')
+    expect(layout).not.toContain('jsx-dev-runtime')
     expect(files.find((file) => file.path === '/__app__.js')?.raw).toBeLessThanOrEqual(1400)
     expect(raw).toBeLessThanOrEqual(13000)
     expect(gzip).toBeLessThanOrEqual(4800)
