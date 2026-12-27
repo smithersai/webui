@@ -186,4 +186,43 @@ theorem stopped_reads_complete (cap : Nat) (ops : List Op) :
   have h := good_run cap ops empty (good_empty cap)
   simpa using stopped_reads_with_pending_batch h (run cap empty ops).delivered [] (by simp)
 
+/-- Replaying in batches preserves both the queue and its delivery history. -/
+theorem run_chunks (cap : Nat) (s : State) (xs ys : List Op) :
+    run cap s (xs ++ ys) = run cap (run cap s xs) ys := by
+  simp [run]
+
+theorem drain_idempotent (s : State) : drain (drain s) = drain s := by
+  simp [drain]
+
+/-- A consumer that reads one signal before draining gets the same transcript. -/
+theorem shift_then_drain (s : State) : drain (shift s) = drain s := by
+  cases h : s.items with
+  | nil => simp [shift, h]
+  | cons x xs => simp [shift, h, drain]
+
+/-- Whenever the queue has space, a producer and an active consumer can
+    interleave in either order without changing any counter or item. -/
+theorem commute_when_buffered (cap : Nat) (s : State) (x : Nat)
+    (space : s.items.length < cap) (active : s.items ≠ []) :
+    shift (push cap s x) = push cap (shift s) x := by
+  cases h : s.items with
+  | nil => contradiction
+  | cons y ys =>
+    rw [h, List.length_cons] at space
+    have spare : ¬ cap ≤ ys.length + 1 := by omega
+    have more : ¬ cap ≤ ys.length := by omega
+    simp [push, shift, h, spare, more]
+
+/-- At capacity the order matters. Shifting first prevents one refusal. -/
+theorem full_interleaving (cap : Nat) (s : State) (x : Nat)
+    (full : s.items.length = cap) (positive : 0 < cap) :
+    (shift (push cap s x)).refused = (push cap (shift s) x).refused + 1 := by
+  cases h : s.items with
+  | nil => simp [h] at full; omega
+  | cons y ys =>
+    rw [h, List.length_cons] at full
+    have more : ¬ cap ≤ ys.length := by omega
+    have filled : cap ≤ ys.length + 1 := by omega
+    simp [push, shift, h, more, filled]
+
 end WebuiVerify.SignalQueue
