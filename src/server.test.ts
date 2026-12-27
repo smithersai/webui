@@ -107,6 +107,28 @@ describe('startServer: content routes', () => {
     expect((await get(s, '/__signal__')).status).toBe(405)
   })
 
+  it('keeps the plan example within its byte budget', async () => {
+    const dir = join(import.meta.dirname, '../examples/plan')
+    const s = await boot({ stdin: undefined, contentPaths: [join(dir, 'plan.mdx')], appPath: join(dir, 'App.tsx') })
+    const paths = ['/', '/__client__.js', '/__mdx__/0.js', '/__sw_ui__.js', '/__sw_runtime__.js', '/__app__.js']
+    const files = []
+    let raw = 0
+    let gzip = 0
+    for (const path of paths) {
+      const response = await fetch(s.url + path)
+      expect(response.status, path).toBe(200)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const compressed = Bun.gzipSync(bytes).byteLength
+      files.push({ path, raw: bytes.byteLength, gzip: compressed })
+      raw += bytes.byteLength
+      gzip += compressed
+    }
+    console.log(JSON.stringify({ example: 'plan', files, raw, gzip, excludes: ['esm.sh', 'cdn.tailwindcss.com'] }))
+    expect(files.find((file) => file.path === '/__app__.js')?.raw).toBeLessThanOrEqual(1400)
+    expect(raw).toBeLessThanOrEqual(13000)
+    expect(gzip).toBeLessThanOrEqual(4800)
+  })
+
   it('bundles and serves an app layout', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'smithers-webui-app-'))
     const app = join(dir, 'App.tsx')

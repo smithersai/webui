@@ -187,6 +187,17 @@ Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux co
 
 The SMT suite fails closed: a changed pin, a changed pinned function, a stale proof file, or a missing solver each exit non-zero, and `scripts/gates.sh` confirms a mutated pin is rejected.
 
+### Plan example byte budget
+
+Run `bun --bun vitest run src/server.test.ts -t 'byte budget' --silent=false` after `bun install --frozen-lockfile`.
+The test starts the local server with [the plan example](./examples/plan/App.tsx) and prints byte counts
+for the HTML shell and five JavaScript modules. It counts each response body once and estimates gzip
+by compressing each body separately. HTTP headers, React from esm.sh and Tailwind from cdn.tailwindcss.com
+are excluded. The server minifies layout whitespace and preserves identifiers.
+
+The layout has a 1,400-byte limit. All six bodies together have limits of 13,000 raw bytes and
+4,800 gzip bytes. These limits apply only to the checked-in example.
+
 ### Benchmarks
 
 Bun 1.4.4 on linux/x64, 4 CPUs, 10 interleaved rounds, nearest-rank percentiles.
