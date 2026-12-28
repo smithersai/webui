@@ -1,0 +1,7 @@
+{
+  "README.md": [
+    "src/formatting.test.ts",
+    "src/liveness.test.ts",
+    "src/authoring.property.test.ts"
+  ]
+}

@@ -308,3 +308,15 @@ See [SKILL.md](./SKILL.md) for the full agent contract — what to put in MDX, w
 ## License
 
 MIT
+
+## Tested behavior
+
+The [window lifecycle tests](src/liveness.test.ts) verify that closing one of several windows keeps the session open. Closing the last one sets the closed flag. A disconnect before the first connection has no effect.
+
+Run the linked tests from the repository root after installing dependencies.
+
+```sh
+bun --bun vitest run --maxWorkers=1 src/formatting.test.ts src/liveness.test.ts src/authoring.property.test.ts
+```
+
+If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)
