@@ -87,3 +87,73 @@ export function extractTitle(source: string): string | null {
   }
   return null
 }
+
+/**
+ * Bundle a `.tsx` entry point to a single browser ESM module.
+ *
+ * Externalizes `react`, `react-dom`, `react/jsx-runtime`, and the
+ * `smithers-webui/*` paths — all of those resolve via the importmap in the
+ * HTML shell. We only bundle the user's local imports.
+ *
+ * Rejects a layout without a default export, because the client mounts that
+ * export. The check parses the compiled module and never executes it.
+ * Include styles in the module and reject outputs that require extra routes.
+ */
+export async function buildApp(entryPath: string): Promise<string> {
+  if (typeof Bun === 'undefined') throw new Error('buildApp requires Bun')
+  const result = await Bun.build({
+    entrypoints: [entryPath],
+    target: 'browser',
+    format: 'esm',
+    external: [
+      'react',
+      'react/jsx-runtime',
+      'react-dom',
+      'react-dom/client',
+      'smithers-webui',
+      'smithers-webui/ui',
+      'smithers-webui/runtime',
+    ],
+    jsx: { development: false },
+    minify: { whitespace: true },
+    sourcemap: 'none',
+    // Preserve the bundler diagnostics for missing re-exports.
+    throw: false,
+  })
+  if (!result.success) {
+    const msg = result.logs.map((l) => String(l)).join('\n')
+    throw new Error(`buildApp failed: ${msg}`)
+  }
+  // CSS and asset imports add outputs, so select the entry by kind.
+  const out = result.outputs.find((o) => o.kind === 'entry-point' && o.path.endsWith('.js'))
+  if (!out) throw new Error(`buildApp produced no JavaScript entry for ${entryPath}`)
+
+  const js = await out.text()
+  const { exports } = new Bun.Transpiler({ loader: 'js' }).scan(js)
+  if (!exports.includes('default')) {
+    const found = exports.length > 0 ? exports.join(', ') : 'none'
+    throw new Error(
+      `buildApp failed: ${entryPath} has no default export (found: ${found}). ` +
+        'Export the layout component as default, for example `export default function App({ mdx }) { ... }`.',
+    )
+  }
+  const styles: string[] = []
+  for (const output of result.outputs) {
+    if (output === out) continue
+    if (!output.path.endsWith('.css'))
+      throw new Error(
+        `buildApp failed: ${entryPath} produced unsupported output ${output.path}. ` +
+          'Use a data URL or an absolute HTTPS URL for assets.',
+      )
+    styles.push(await output.text())
+  }
+  if (!styles.length) return js
+
+  // Keep CSS as text in an external module. The shell and route set stay fixed.
+  return `{
+  const style = globalThis.document.createElement('style')
+  style.textContent = ${JSON.stringify(styles.join('\n'))}
+  globalThis.document.head.append(style)
+}
+${js}`
+}

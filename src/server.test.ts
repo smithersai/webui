@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { startServer, type ServerHandle } from './server.ts'
 import type { ServerDiagnostic } from './diagnostics.ts'
 import { LIMITS } from './security.ts'
@@ -181,6 +181,35 @@ describe('startServer: app layout exports', () => {
     expect(status).toBe(200)
     expect(body).toContain('layout-marker')
     expect(body).toMatch(/export\s+default\b|export\s*\{[^}]*\bas default\b/)
+  })
+
+  it('applies bundled CSS from the layout module', async () => {
+    const appPath = await layout({
+      'App.tsx': `import './app.css'\nexport const document = 'local'\nexport default ${component}`,
+      'app.css': '.layout-marker::before { content: "style-marker" }',
+    })
+    const s = await boot({ appPath })
+    const { body } = await get(s, '/__app__.js')
+    const append = vi.fn()
+    vi.stubGlobal('document', { createElement: (tag: string) => ({ tag }), head: { append } })
+    try {
+      const url = 'data:text/javascript;base64,' + Buffer.from(body).toString('base64')
+      const module = await import(/* @vite-ignore */ url)
+      expect(module.default()).toBe('layout-marker')
+      expect(module.document).toBe('local')
+      expect(append).toHaveBeenCalledWith({ tag: 'style', textContent: expect.stringContaining('style-marker') })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('rejects unserved asset outputs even alongside bundled CSS', async () => {
+    const appPath = await layout({
+      'App.tsx': "import './app.css'\nimport icon from './icon.png'\nexport default function App() { return icon }",
+      'app.css': '.app { color: red }',
+      'icon.png': 'asset fixture',
+    })
+    await expect(boot({ appPath })).rejects.toThrow(/icon.*\.png.*data URL/)
   })
 
   it('rejects a named-only layout and names the file, its exports, and the fix', async () => {

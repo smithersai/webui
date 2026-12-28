@@ -1,5 +1,5 @@
 import { createDiagnostics, type RequestTrace, type ServerDiagnostic } from './diagnostics.ts'
-import { compileMdx, extractTitle } from './bundle.ts'
+import { buildApp, compileMdx, extractTitle } from './bundle.ts'
 import { initialLiveness, livenessStep } from './liveness.ts'
 import { authorize, classifyRoute } from './route.ts'
 import {
@@ -244,55 +244,4 @@ export async function startServer(opts: {
     opened,
     closed,
   }
-}
-
-/**
- * Bundle a `.tsx` entry point to a single browser ESM module.
- *
- * Externalizes `react`, `react-dom`, `react/jsx-runtime`, and the
- * `smithers-webui/*` paths — all of those resolve via the importmap in the
- * HTML shell. We only bundle the user's local imports.
- *
- * Rejects a layout without a default export, because the client mounts that
- * export. The check parses the compiled module and never executes it.
- */
-async function buildApp(entryPath: string): Promise<string> {
-  if (typeof Bun === 'undefined') throw new Error('buildApp requires Bun')
-  const result = await Bun.build({
-    entrypoints: [entryPath],
-    target: 'browser',
-    format: 'esm',
-    external: [
-      'react',
-      'react/jsx-runtime',
-      'react-dom',
-      'react-dom/client',
-      'smithers-webui',
-      'smithers-webui/ui',
-      'smithers-webui/runtime',
-    ],
-    jsx: { development: false },
-    minify: { whitespace: true },
-    sourcemap: 'none',
-    // Preserve the bundler diagnostics for missing re-exports.
-    throw: false,
-  })
-  if (!result.success) {
-    const msg = result.logs.map((l) => String(l)).join('\n')
-    throw new Error(`buildApp failed: ${msg}`)
-  }
-  // CSS and asset imports add outputs, so select the entry by kind.
-  const out = result.outputs.find((o) => o.kind === 'entry-point' && o.path.endsWith('.js'))
-  if (!out) throw new Error(`buildApp produced no JavaScript entry for ${entryPath}`)
-
-  const js = await out.text()
-  const { exports } = new Bun.Transpiler({ loader: 'js' }).scan(js)
-  if (!exports.includes('default')) {
-    const found = exports.length > 0 ? exports.join(', ') : 'none'
-    throw new Error(
-      `buildApp failed: ${entryPath} has no default export (found: ${found}). ` +
-        'Export the layout component as default, for example `export default function App({ mdx }) { ... }`.',
-    )
-  }
-  return js
 }

@@ -139,6 +139,8 @@ To refresh the static shell styles, run `bun scripts/sync-paper.ts /path/to/smit
 
 A custom `--app` layout must export its component as the default. The component receives `{ mdx }`. Both a local alias and a re-export work. The server checks the compiled module before opening a window and reports a missing default export without executing the layout.
 
+The server delivers a single JavaScript module for the layout. If Bun emits a stylesheet, the module applies it before rendering. Other files emitted by the build, such as local image assets, cause a startup error. Use a data URL or an absolute HTTPS URL for those assets.
+
 By default the window title comes from the first nonblank document, reading stdin before files. Only a nonempty `#` heading at the start of a line outside a code fence counts. The closing fence must use the same marker, be at least as long as the opener and have only spaces or tabs after it. If the document has no such heading, the title is `smithers-webui`. Use `--title` to override it.
 
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.

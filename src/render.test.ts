@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, onTestFinished, vi } from 'vitest'
 import { connect } from 'node:net'
 import { renderEvents } from './render.ts'
 import type { RenderEvent } from './types.ts'
@@ -65,19 +65,31 @@ describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
     expect(events.map((e) => e.event)).toEqual(['served', 'closed'])
   })
 
+  // Control the session timer independently of how fast the host handles
+  // loopback HTTP. Keep the server, requests and generator real.
+  function timedRender(closeAfterMs: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const abort = new AbortController()
+    const gen = renderEvents({ stdin: '# x\n', open: false, abort: abort.signal, closeAfterMs })
+    onTestFinished(async () => {
+      vi.useRealTimers()
+      abort.abort()
+      await gen.return(undefined)
+    })
+    return { gen, expire: () => vi.advanceTimersByTime(closeAfterMs) }
+  }
+
   it('streams signals as they arrive, in order', async () => {
-    const events: RenderEvent[] = []
-    for await (const e of renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 400 })) {
-      events.push(e)
-      if (e.event === 'served') {
-        const token = await tokenOf(e.url)
-        for (let i = 0; i < 5; i++) await send(e.url, token, 'pick', i)
-      }
+    const { gen, expire } = timedRender(400)
+    const served = (await gen.next()).value as Extract<RenderEvent, { event: 'served' }>
+    const token = await tokenOf(served.url)
+    for (let i = 0; i < 5; i++) {
+      expect((await send(served.url, token, 'pick', i)).status).toBe(200)
+      expect((await gen.next()).value).toEqual({ event: 'signal', name: 'pick', payload: i })
     }
-    expect(events.filter((e) => e.event === 'signal')).toEqual(
-      Array.from({ length: 5 }, (_, i) => ({ event: 'signal', name: 'pick', payload: i })),
-    )
-    expect(events.at(-1)).toEqual({ event: 'closed', reason: 'timeout' })
+    expire()
+    expect((await gen.next()).value).toEqual({ event: 'closed', reason: 'timeout' })
+    expect((await gen.next()).done).toBe(true)
   })
 
   // Regression: a signal that arrived while the consumer was still handling an
@@ -85,7 +97,7 @@ describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
   // that window, and was silently dropped. On the old loop this yields only
   // `closed` after the first signal.
   it('yields every accepted signal before closed, even when the close already fired', async () => {
-    const gen = renderEvents({ stdin: '# x\n', open: false, closeAfterMs: 150 })
+    const { gen, expire } = timedRender(150)
     const served = (await gen.next()).value as Extract<RenderEvent, { event: 'served' }>
     const token = await tokenOf(served.url)
 
@@ -93,7 +105,7 @@ describe.skipIf(!hasBun)('renderEvents (Bun integration)', () => {
     // The consumer now holds signal 0 and has not asked for the next event.
     expect((await gen.next()).value).toEqual({ event: 'signal', name: 'approve', payload: 0 })
     for (let i = 1; i < 5; i++) expect((await send(served.url, token, 'approve', i)).status).toBe(200)
-    await new Promise((r) => setTimeout(r, 300))
+    expire()
 
     const rest: RenderEvent[] = []
     for await (const e of gen) rest.push(e)

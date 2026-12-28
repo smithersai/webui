@@ -52,7 +52,7 @@ src/
 ├── liveness.ts            ← livenessStep, the window-liveness state machine
 ├── signals.ts             ← createSignalQueue, the bounded FIFO between the handler and the stream
 ├── shell.ts               ← renderShell, renderClient, and the browser-side module sources
-├── bundle.ts              ← MDX compile + title extraction
+├── bundle.ts              ← MDX compile, title extraction, and layout bundling
 ├── browser.ts             ← open browser in app mode
 └── runtime/
     ├── index.ts           ← signal(name, payload?) browser-to-agent callback
