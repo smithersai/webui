@@ -6,6 +6,7 @@
  *
  * See `bench/README.md` for the method.
  */
+import { expandPlan } from './plan.ts'
 import { compileMdx } from '../src/bundle.ts'
 import { authorize, classifyRoute } from '../src/route.ts'
 import { escapeHtml, isAllowedHost, isAllowedOrigin, tokensEqual } from '../src/security.ts'
@@ -133,13 +134,7 @@ const binPath = fileURLToPath(new URL('../src/bin.ts', import.meta.url))
 const plan = await Bun.file(`${here}../examples/plan/plan.mdx`).text()
 
 const smallMdx = plan
-// An MDX module can export only one layout. Repeat just the Markdown.
-const start = plan.search(/^# Refactor plan$/m)
-if (start < 0) throw new Error('Missing plan heading in the MDX benchmark fixture')
-const body = plan.slice(start)
-let largeMdx = plan.slice(0, start)
-for (let i = 0; Buffer.byteLength(largeMdx) < 64 * 1024; i++)
-  largeMdx += `${body.replace('# Refactor plan', `# Refactor plan ${i}`)}\n\n`
+const largeMdx = expandPlan(plan)
 
 const smallRef = await compileMdx(smallMdx)
 const largeRef = await compileMdx(largeMdx)

@@ -15,6 +15,11 @@ bun bench/run.ts --inject-mismatch  # corrupt one expectation; the run must exit
 Exit status is `0` only when every parity check passed. No result file is
 committed: numbers quoted in the root README come from a recorded run.
 
+Run `bun --bun vitest run test/bench-plan.test.ts` to check the large MDX
+fixture without starting the benchmark servers. The test reproduces the
+`duplicate-layout` error from repeating the whole plan and verifies that
+repeating its Markdown under a single layout compiles successfully.
+
 ## Benchmarks
 
 | Name | Operation | Path |
