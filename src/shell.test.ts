@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { startServer } from './server.ts'
 import { renderClient, renderShell, SW_RUNTIME_MODULE, SW_UI_MODULE } from './shell.ts'
 
 describe('renderShell', () => {
@@ -46,15 +47,40 @@ describe('renderClient', () => {
     expect(js).toContain("'/__live__?t=' + token")
   })
 
-  // A refused signal (403, 413, 429) must reject in the page, or the UI
-  // would report an approval the agent never received.
-  it('rejects the signal promise when the server does not accept it', async () => {
+  /** The page's own signal bridge, over the given `fetch` and session token. */
+  const bridge = (fetch: unknown, token: string): ((name: string, payload?: unknown) => Promise<unknown>) => {
     const js = renderClient({ mdxCount: 0, hasApp: false })
     const start = js.indexOf('window.__smithers_signal__ = ')
     const end = js.indexOf('\nconst Mdx')
-    const bridge = js.slice(start + 'window.__smithers_signal__ = '.length, end)
-    const make = (status: number) =>
-      new Function('fetch', 'token', `return ${bridge}`)(async () => new Response('x', { status }), 't')
+    const source = js.slice(start + 'window.__smithers_signal__ = '.length, end)
+    return new Function('fetch', 'token', `return ${source}`)(fetch, token)
+  }
+
+  it('delivers a signal from the page to the real server', async () => {
+    const server = await startServer({ stdin: '# Plan', host: '127.0.0.1', port: 0 })
+    try {
+      // What a browser adds to a request from this page: its base URL and its origin.
+      const fromPage = (path: string, init: RequestInit) =>
+        fetch(new URL(path, server.url), { ...init, headers: { ...init.headers, origin: server.url } })
+      const signal = bridge(fromPage, server.token)
+      await signal('approve', { plan: 'A', notes: ['é', null, 2] })
+      await signal('cancel')
+      expect(server.drainSignals()).toEqual([
+        { name: 'approve', payload: { plan: 'A', notes: ['é', null, 2] } },
+        expect.objectContaining({ name: 'cancel' }),
+      ])
+      await expect(bridge(fromPage, 'wrong')('approve')).rejects.toThrow('HTTP 403')
+      expect(() => signal('approve', { size: 1n })).toThrow(TypeError)
+      expect(server.drainSignals()).toEqual([])
+    } finally {
+      await server.stop()
+    }
+  })
+
+  // A refused signal (403, 413, 429) must reject in the page, or the UI
+  // would report an approval the agent never received.
+  it('rejects the signal promise when the server does not accept it', async () => {
+    const make = (status: number) => bridge(async () => new Response('x', { status }), 't')
     await expect(make(200)('approve', {})).resolves.toBeInstanceOf(Response)
     for (const status of [400, 403, 413, 429])
       await expect(make(status)('approve', {})).rejects.toThrow(`signal was not accepted: HTTP ${status}`)

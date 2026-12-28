@@ -49,7 +49,8 @@ repeating its Markdown under a single layout compiles successfully.
 - **Statistics.** Over all samples of all rounds: n, min, median, mean (JSON
   only), p95, p99, IQR (p75 − p25), max, and ops/s computed from the median.
   Percentiles are nearest-rank: the value at rank `ceil(p/100 · n)` of the
-  sorted samples, so every reported number is an observed sample.
+  sorted samples, so each one is an observed sample. Mean, IQR and ops/s are
+  derived.
 
 ## Parity gate
 

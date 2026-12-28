@@ -19,7 +19,7 @@ function run(args: string[], stdin: string | null): Proc {
 }
 
 /** Read stdout JSONL chunks until `done` says stop or the stream ends. */
-async function readEvents(proc: Proc, done: (events: any[]) => boolean): Promise<any[]> {
+async function readEvents(proc: Proc, done: (events: any[]) => boolean, raw: string[] = []): Promise<any[]> {
   const events: any[] = []
   const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader()
   const decoder = new TextDecoder()
@@ -33,6 +33,7 @@ async function readEvents(proc: Proc, done: (events: any[]) => boolean): Promise
       const line = buf.slice(0, nl).trim()
       buf = buf.slice(nl + 1)
       if (!line.startsWith('{')) continue
+      raw.push(line)
       const parsed = JSON.parse(line)
       if (parsed.type !== undefined && parsed.type !== 'chunk') continue
       events.push(parsed.data ?? parsed)
@@ -62,6 +63,9 @@ describe('smithers-webui CLI', () => {
   })
 
   it('renders piped MDX, relays a signal, and closes cleanly on SIGTERM', async () => {
+    const skill = await Bun.file(new URL('../SKILL.md', import.meta.url)).text()
+    const documentedSignal = /^# (\{.*"event":"signal".*\})$/m.exec(skill)![1]!
+    const raw: string[] = []
     const proc = run(['render', '--no-open', '--format', 'jsonl'], '# CLI plan\n\nbody\n')
     const first = await readEvents(proc, (events) => events.some((e) => e.event === 'served'))
     const served = first.find((e) => e.event === 'served')
@@ -77,8 +81,11 @@ describe('smithers-webui CLI', () => {
     })
     expect(res.status).toBe(200)
 
-    const second = await readEvents(proc, (events) => events.some((e) => e.event === 'signal'))
-    expect(second.find((e) => e.event === 'signal')).toEqual({ event: 'signal', name: 'approve', payload: { plan: 'A' } })
+    const second = await readEvents(proc, (events) => events.some((e) => e.event === 'signal'), raw)
+    const signal = second.find((e) => e.event === 'signal')
+    expect(signal).toEqual({ event: 'signal', name: 'approve', payload: { plan: 'A' } })
+    // An agent finds the user's choice by the text SKILL.md shows, so it must be the text printed.
+    expect(raw.join('\n').split('\n')).toContain(documentedSignal)
 
     proc.kill('SIGTERM')
     const rest = await readEvents(proc, () => false)

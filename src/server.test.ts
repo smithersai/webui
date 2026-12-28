@@ -261,13 +261,15 @@ describe('startServer: startup failures', () => {
   })
 
   it('rejects MDX that does not compile', async () => {
-    await expect(startServer({ stdin: '<Unclosed', host: '127.0.0.1', port: 0 })).rejects.toThrow()
+    await expect(startServer({ stdin: '<Unclosed', host: '127.0.0.1', port: 0 })).rejects.toThrow(
+      /Unexpected end of file/,
+    )
   })
 
   it('rejects a missing content file', async () => {
     await expect(
       startServer({ contentPaths: ['/nonexistent/plan.mdx'], host: '127.0.0.1', port: 0 }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })
 
@@ -285,7 +287,8 @@ describe('startServer: Host header (DNS rebinding)', () => {
   it('refuses a missing Host, a wrong port, and a suffix trick', async () => {
     const s = await boot()
     const noHost = await rawRequest(s.port, 'GET / HTTP/1.0\r\n\r\n')
-    expect(noHost.status).not.toBe(200)
+    // An answer, not a dropped connection: `rawRequest` reports that as 0.
+    expect([400, 403]).toContain(noHost.status)
     expect(noHost.body).not.toContain(s.token)
     expect((await get(s, '/', { host: `127.0.0.1:${s.port + 1}` })).status).toBe(403)
     expect((await get(s, '/', { host: `127.0.0.1.evil.example:${s.port}` })).status).toBe(403)

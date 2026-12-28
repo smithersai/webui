@@ -66,7 +66,7 @@ CODE_SINKS: tuple[tuple[str, str], ...] = (
     ("input:stdin", r"\b(?:Bun\.stdin|process\.stdin)\b"),
     ("parse:json", r"\bJSON\.parse\s*\("),
     ("parse:url", r"\bnew\s+URL\s*\("),
-    ("parse:regex", r"\x00REGEX\x00"),
+    ("parse:regex", r"\x00R\x00"),
     ("fs:read", r"\b(?:readFile|readFileSync|Bun\.file)\s*\("),
     ("fs:path", r"\bresolvePath\s*\((?=[^)]*\bopts\b)"),
     ("proc:spawn", r"\b(?:Bun\.spawn|spawn)\s*\("),
@@ -105,7 +105,7 @@ def lex(src: str) -> tuple[str, list[tuple[int, str]]]:
     """Split TypeScript into code and template text.
 
     Returns `(code, templates)`. `code` has the same length and line breaks as
-    `src`, with comments and literal contents blanked and one `\\x00REGEX\\x00`
+    `src`, with comments and literal contents blanked and one `\\x00R\\x00`
     marker per regex literal. `templates` is a list of `(offset, text)` for
     each template literal, where every `${...}` is replaced by `\\x00INTERP\\x00`.
     """
@@ -224,7 +224,8 @@ def lex(src: str) -> tuple[str, list[tuple[int, str]]]:
                     k += 1
                     while k < n and src[k].isalpha():
                         k += 1
-                    marker = "\x00REGEX\x00"
+                    # As short as the shortest regex, `/a/`: a longer marker shifts all later code.
+                    marker = "\x00R\x00"
                     out.append(marker + " " * max(0, k - i - len(marker)))
                     i = k
                     continue

@@ -20,11 +20,11 @@ const prod = [...glob('src/**/*.ts'), ...glob('src/**/*.tsx')].filter((p) => !is
 
 /** Drop comments and blank out string and template contents, keeping line numbers. */
 function code(src: string): string {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:])\/\/.*$/gm, '$1')
-    .replace(/`(?:\\.|[^`\\])*`/g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, (m) => ' '.repeat(m.length))
+  // One pass, so a comment marker inside a string does not hide the code after it.
+  return src.replace(
+    /\/\*[\s\S]*?\*\/|\/\/.*|`(?:\\[\s\S]|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g,
+    (m) => m.replace(/[^\n]/g, ' '),
+  )
 }
 
 function safety() {
@@ -48,7 +48,7 @@ function safety() {
     const text = code(read(file))
     const hit = /\b(?:eval\s*\(|new\s+Function\b|innerHTML|outerHTML|document\.write|dangerouslySetInnerHTML)/.exec(text)
     lines.push(hit ? `no-dynamic-code ${file} fail note ${q(`uses ${hit[0]}`)}` : `no-dynamic-code ${file} pass`)
-    any += (text.match(/(?::\s*any\b|\bas\s+any\b|<any>)/g) ?? []).length
+    any += (text.match(/(?:[:<,|&]\s*any\b|\bas\s+any\b)/g) ?? []).length
   }
   lines.push(`any-count ${any}`)
 }
@@ -57,9 +57,7 @@ function verification() {
   let theorems = 0
   for (const file of glob('verify/lean/**/*.lean').filter((f) => !f.includes('.lake/'))) {
     const text = read(file)
-      .replace(/\/-[\s\S]*?-\//g, (m) => m.replace(/[^\n]/g, ' '))
-      .replace(/--.*$/gm, '')
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
+      .replace(/\/-[\s\S]*?-\/|--.*|"(?:\\[\s\S]|[^"\\])*"/g, (m) => m.replace(/[^\n]/g, ' '))
     theorems += (text.match(/^\s*theorem\s+/gm) ?? []).length
     const hit = /(?<![\w.])(sorry|admit|axiom|native_decide)(?![\w'])/.exec(text)
     lines.push(hit ? `lean-no-sorry ${file} fail note ${q(`contains ${hit[1]}`)}` : `lean-no-sorry ${file} pass`)
@@ -93,7 +91,7 @@ function style() {
   for (const file of prod) {
     const src = read(file)
     const rows = src.split('\n')
-    lines.push(`file-lines ${file} ${rows.length}`)
+    lines.push(`file-lines ${file} ${rows.at(-1) === '' ? rows.length - 1 : rows.length}`)
     const long = rows.findIndex((l) => l.length > 120)
     lines.push(long >= 0 ? `line-length ${file} fail note ${q(`line ${long + 1} is ${rows[long]!.length} columns`)}` : `line-length ${file} pass`)
     const todo = rows.findIndex((l) => /\b(TODO|FIXME|XXX|HACK)\b/.test(l))

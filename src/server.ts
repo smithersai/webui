@@ -62,8 +62,9 @@ function refuse(reason: string, status: number): Response {
  *   - Accepts POSTs at `/__signal__` from the page and emits them via the `signals` iterator
  *   - Tracks WebSocket-based liveness (`/__live__`) to know when the window has closed
  *
- * Content sources are concatenated in this order: `stdin` (if any), then each
- * file in `contentPaths`. The first non-empty source contributes the window title.
+ * Each content source is compiled to its own module, in this order: `stdin` (if any),
+ * then each file in `contentPaths`. The layout receives them as an array. The first
+ * non-empty source contributes the window title.
  *
  * Every request must carry an acceptable `Host` header (see `isAllowedHost`).
  * `/__signal__` and `/__live__` also require a same-origin `Origin` and the

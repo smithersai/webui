@@ -110,6 +110,9 @@ def scan(path: Path) -> tuple[list[str], list[str]]:
         m = re.match(r"\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+(\S+)", line)
         if m:
             names.append(".".join(namespace + [m.group(1)]))
+    declared = len(re.findall(r"(?<![\w.])(?:theorem|lemma)(?![\w'])", code))
+    if declared != len(names):
+        violations.append(f"{rel}: {declared} theorems declared but {len(names)} found; start each one on its own line")
     return names, violations
 
 

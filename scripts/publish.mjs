@@ -42,7 +42,11 @@ log("version", `releasing ${name}@${version}`)
 if (!SKIP_GIT) {
   log("git", "checking clean working tree")
   const out = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" })
-  if (out.stdout && out.stdout.trim()) {
+  // Without an answer from git the tree is unknown, not clean.
+  if (out.status !== 0) {
+    throw new Error(`git status failed; fix the checkout or pass --skip-git:\n${out.error?.message ?? out.stderr}`)
+  }
+  if (out.stdout.trim()) {
     throw new Error(
       `working tree is dirty — commit first, or pass --skip-git:\n${out.stdout}`,
     )

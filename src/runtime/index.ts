@@ -1,8 +1,9 @@
 /**
  * Send a structured event from the rendered browser page back to the agent.
  *
- * On the server side, this surfaces as a `signal` event in the `render` event stream:
- *   `event: signal, name: <name>, payload: <payload>`
+ * On the server side, this surfaces as a `signal` event in the `render` event stream.
+ * With `--format jsonl` that is one line:
+ *   `{"type":"chunk","data":{"event":"signal","name":<name>,"payload":<payload>}}`
  *
  * Use it for approval flows, multi-option pickers, form submissions — any
  * point where the agent should resume reasoning based on a user choice.

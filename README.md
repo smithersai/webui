@@ -204,15 +204,15 @@ A request path can select only the shell, three fixed modules, the layout, or `/
 
 ## Verification, testing, safety audit & benchmarks
 
-Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux container (Bun 1.4.4, Lean 4.35.0, Z3 4.8.12). Nothing is skipped and any failure fails the run.
+Every number below comes from one run of `scripts/gates.sh` in a 4-vCPU Linux container (Bun 1.4.5, Lean 4.35.0, Z3 4.8.12). Nothing is skipped and any failure fails the run.
 
 | Gate | What it checks | Result |
 | --- | --- | --- |
-| Tests | Vitest under Bun: unit, server integration, CLI end to end | 149 passed, 0 failed, 0 skipped, in 12 files |
-| Lean 4 | [verify/lean](./verify/lean/README.md): proofs about escaping, the token compare, the `Host` and `Origin` gate, routing, liveness, the signal queue, window sizes, and the composed session gate | 149 theorems in 9 modules, 0 `sorry`, 0 warnings, standard axioms only |
-| SMT (Z3) | [verify/smt](./verify/smt/README.md): bit-precise claims, each with a vacuity check, tied to the source by hash pins | 53 proofs `unsat`, 41 vacuity checks `sat`, 25 source pins verified, 4 negative controls `sat` |
-| Safety audit | [SAFETY.md](./SAFETY.md) registry versus `src/`, by `scripts/check-safety-audit.py` | 29 entries cover 29 sites (84 operations in 17 files), 0 drift: 13 `[FV]`, 3 `[FUZZ]`, 13 `[TEST]`, 0 `[ARG]` |
-| Differential fuzz | [fuzz/differential.ts](./fuzz/README.md): TypeScript versus the Lean oracle | 1,300,000 vectors over 13 functions, 0 mismatches |
+| Tests | Vitest under Bun: unit, server integration, CLI end to end | 345 passed, 0 failed, 0 skipped, in 24 files |
+| Lean 4 | [verify/lean](./verify/lean/README.md): proofs about escaping, the token compare, the `Host` and `Origin` gate, routing, liveness, the signal queue, window sizes, and the composed session gate | 165 theorems in 10 modules, 0 `sorry`, 0 warnings, standard axioms only |
+| SMT (Z3) | [verify/smt](./verify/smt/README.md): bit-precise claims, each with a vacuity check, tied to the source by hash pins | 54 proofs `unsat`, 42 vacuity checks `sat`, 25 source pins verified, 4 negative controls `sat` |
+| Safety audit | [SAFETY.md](./SAFETY.md) registry versus `src/`, by `scripts/check-safety-audit.py` | 31 entries cover 31 sites (96 operations in 19 files), 0 drift: 13 `[FV]`, 3 `[FUZZ]`, 15 `[TEST]`, 0 `[ARG]` |
+| Differential fuzz | [fuzz/differential.ts](./fuzz/README.md): TypeScript versus the Lean oracle | 1,302,004 vectors over 14 targets, 0 mismatches |
 | Protocol fuzz | `fuzz/protocol.ts`: forged and malformed HTTP and WebSocket traffic against a live server | 60,014 requests, 0 failures (2,932 signals accepted, 1,374 authorized upgrades) |
 | MDX fuzz | `fuzz/mdx.ts`: adversarial documents through compile, title, shell, and startup | 10,006 documents, 0 failures |
 | Benchmarks | [bench/run.ts](./bench/README.md): interleaved rounds, parity-checked | 8 benchmarks, 61,290 parity checks, 0 mismatches |

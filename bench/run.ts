@@ -45,7 +45,7 @@ export type Stats = {
 }
 
 /** Result of one benchmark across all rounds. */
-export type Result = { name: string; what: string; batch: number; stats: Stats; checks: number; mismatches: number }
+export type Result = { name: string; what: string; batch: number; stats: Stats | null; checks: number; mismatches: number }
 
 const args = process.argv.slice(2)
 const flag = (name: string) => args.includes(name)
@@ -382,7 +382,8 @@ async function main(): Promise<number> {
     name: b.name,
     what: b.what,
     batch: b.batch,
-    stats: summarize(times[i]!),
+    // A wrong answer has no time: how fast it came does not matter.
+    stats: mismatches[i] === 0 ? summarize(times[i]!) : null,
     checks: checks[i]!,
     mismatches: mismatches[i]!,
   }))
@@ -404,10 +405,12 @@ async function main(): Promise<number> {
   console.log('')
   console.log('| Benchmark | Batch | n | Median | p95 | p99 | IQR | Min | Max | ops/s | Parity checks | Mismatches |')
   console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
-  for (const { name, batch, stats: s, checks: c, mismatches: m } of results)
-    console.log(
-      `| \`${name}\` | ${batch} | ${s.n} | ${fmt(s.median)} | ${fmt(s.p95)} | ${fmt(s.p99)} | ${fmt(s.iqr)} | ${fmt(s.min)} | ${fmt(s.max)} | ${Math.round(s.opsPerSec).toLocaleString('en-US')} | ${c} | ${m} |`,
-    )
+  for (const { name, batch, stats: s, checks: c, mismatches: m } of results) {
+    const cells = s
+      ? [s.n, ...[s.median, s.p95, s.p99, s.iqr, s.min, s.max].map(fmt), Math.round(s.opsPerSec).toLocaleString('en-US')]
+      : Array(8).fill('-')
+    console.log(`| ${[`\`${name}\``, batch, ...cells, c, m].join(' | ')} |`)
+  }
   console.log('')
   for (const line of reports) console.log(line)
   console.log(`bench: ${results.length} benchmarks, ${totalChecks} parity checks, ${totalMismatches} mismatches (${seconds.toFixed(1)} s)`)
@@ -428,7 +431,7 @@ async function selfTest(): Promise<number> {
   })
   const out = await new Response(proc.stdout).text()
   const code = await proc.exited
-  const live = code === 1 && out.includes('PARITY MISMATCH route-authorize')
+  const live = code === 1 && out.includes('PARITY MISMATCH route-authorize') && /`route-authorize` \| \d+ \| - \| - \|/.test(out)
   console.log(
     live
       ? 'bench self-test: PASS (injected mismatch was reported and the gate exited 1)'

@@ -125,7 +125,12 @@ import { signal } from 'smithers-webui/runtime'
 MDX
 ```
 
-Watch the log for `event: signal, name: approve, payload: …` to learn what the user picked, then resume.
+Each click appends one line to the log. Wait for a line that contains `"event":"signal"`, read the choice from its `payload`, then resume:
+
+```sh
+grep '"event":"signal"' /tmp/smithers.log
+# {"type":"chunk","data":{"event":"signal","name":"approve","payload":{"plan":"A"}}}
+```
 
 ## Echo the URL back
 

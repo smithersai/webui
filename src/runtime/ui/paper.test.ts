@@ -22,8 +22,9 @@ function luminance(hex: string) {
   return 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4)
 }
 
-it('keeps text and focus contrast in both Paper themes', () => {
-  const themes = paper.split('}').slice(0, 2)
+it('keeps text and focus contrast in the light, dark and automatic dark themes', () => {
+  const themes = paper.split('}').filter((rule) => rule.includes('--sm-paper:'))
+  expect(themes).toHaveLength(3)
   for (const theme of themes) {
     const colors = new Map(Array.from(theme.matchAll(/--sm-(\w+): #([a-f0-9]{6});/g),
       ([, name, hex]) => [name, luminance(hex!) + 0.05] as const))

@@ -9,6 +9,7 @@
  *
  *   bun fuzz/protocol.ts [--iterations N] [--seed S]
  */
+import { tmpdir } from 'node:os'
 import { startServer } from '../src/server.ts'
 import { buildRequest, rawRequest, type RawResponse } from '../test/raw.ts'
 import { arg, createRng, type Rng } from './prng.ts'
@@ -22,23 +23,20 @@ const BODY_LIMIT = 1048576
 const NAME_LIMIT = 256
 const HARDENING = ['x-content-type-options', 'cross-origin-resource-policy', 'content-security-policy', 'x-frame-options', 'cache-control']
 
+// Three MDX modules, so index bounds are exercised at 0, 2, and 3.
+const contentPaths = await Promise.all(
+  [1, 2].map(async (i) => {
+    const p = `${tmpdir()}/webui-protocol-fuzz-${process.pid}-${i}.mdx`
+    await Bun.write(p, `# Extra ${i}\n\nmodule ${i}`)
+    return p
+  }),
+)
 const server = await startServer({
   stdin: '# Fuzz target\n\nfirst',
-  contentPaths: [],
+  contentPaths,
   host: '127.0.0.1',
   port: 0,
   title: 'fuzz </title><script>alert(1)</script>',
-}).then(async (first) => {
-  // Three MDX modules, so index bounds are exercised at 0, 2, and 3.
-  await first.stop()
-  const dir = await import('node:os').then((os) => os.tmpdir())
-  const paths: string[] = []
-  for (const i of [1, 2]) {
-    const p = `${dir}/webui-protocol-fuzz-${process.pid}-${i}.mdx`
-    await Bun.write(p, `# Extra ${i}\n\nmodule ${i}`)
-    paths.push(p)
-  }
-  return startServer({ stdin: '# Fuzz target\n\nfirst', contentPaths: paths, host: '127.0.0.1', port: 0 })
 })
 const { port, token } = server
 const goodHost = `127.0.0.1:${port}`
@@ -286,7 +284,11 @@ async function sendUpgrade(payload: string): Promise<RawResponse> {
       }
     })
     socket.on('error', () => {})
-    socket.on('close', () => clearTimeout(timer))
+    // A server that drops the connection fails the status check instead of hanging the run.
+    socket.on('close', () => {
+      clearTimeout(timer)
+      finish()
+    })
   })
 }
 
@@ -336,7 +338,7 @@ if (({} as Record<string, unknown>).polluted !== undefined) failures.push('Objec
 // The server must still answer after the whole campaign.
 const health = await rawRequest(port, buildRequest({ method: 'GET', path: '/', headers: { host: goodHost } }))
 if (health.status !== 200 || !health.body.includes(token)) failures.push(`server unhealthy after fuzzing: ${health.status}`)
-if (!health.body.includes('<title>Fuzz target</title>')) failures.push('shell title changed')
+if (!health.body.includes('<title>fuzz &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>')) failures.push('shell title changed')
 
 // Garbage framing: the server may refuse however it likes, but must not crash or leak.
 type Garbage = { bytes: string; foreignHost: boolean }
