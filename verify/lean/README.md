@@ -18,7 +18,7 @@ The build checks the proofs and creates the oracle. The [audit](audit.py) checks
 | `Escape` | `escapeHtml`, `HTML_ENTITIES` | Output has no `<`, `>`, `"`, `'`; escaping is injective; growth is at most sixfold |
 | `Token` | `tokensEqual` | The full-length accumulator loop accepts exactly the identical token; the accumulator fits in 16 bits |
 | `Host` | `asciiLower`, `isRebindSafeName`, `isAllowedHost`, `isAllowedOrigin`, `displayHost` | A DNS-rebinding `Host` is refused; the port must match; a cross-site `Origin` is refused; the printed URL never names a wildcard |
-| `Route` | `parseIndex`, `resolvePath`, `classifyRoute` | Path confinement: only seven fixed paths or a canonical module index below the count are served; methods are gated per route |
+| `Route` | `parseIndex`, `resolvePath`, `classifyRoute` | Served paths are fixed routes or canonical module indices below the count. HEAD and GET agree except on the live stream. |
 | `Liveness` | `livenessStep` | An invariant holds in every reachable state; `closed` latches only when the last window leaves |
 | `Waiters` | `createSignalQueue().wait` | Resolved and pending IDs partition registrations in order. A successful push wakes all waiters and a refused push preserves them. |
 | `SignalQueue` | `createSignalQueue` | All accepted signals arrive in FIFO order within capacity. A stopped reader drains the remaining signals before EOF. Late bodies leave the queue unchanged. |

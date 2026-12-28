@@ -289,6 +289,13 @@ theorem classify_notFound_iff (m : Method) (p : List Nat) (n : Nat) (a : Bool) :
   unfold classify
   cases hr : resolvePath p n a <;> cases m <;> simp
 
+/-- HEAD and GET select the same route except for the live stream.
+    Both methods receive the same response for the POST-only signal route. -/
+theorem classify_head_get_iff (p : List Nat) (n : Nat) (a : Bool) :
+    classify .head p n a = classify .get p n a ↔ resolvePath p n a ≠ .live := by
+  unfold classify
+  cases hr : resolvePath p n a <;> simp
+
 /-- `signal` is reachable only by POST. -/
 theorem classify_signal (m : Method) (p : List Nat) (n : Nat) (a : Bool) :
     classify m p n a = .signal → m = .post ∧ resolvePath p n a = .signal := by

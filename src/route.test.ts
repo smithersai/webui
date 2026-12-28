@@ -24,6 +24,20 @@ describe('classifyRoute', () => {
     expect(classifyRoute('GET', '/__live__', 1, false)).toEqual({ kind: 'live' })
   })
 
+  it('agrees on HEAD and GET routing except for the live stream', () => {
+    const paths = ['/', '/__client__.js', '/__sw_ui__.js', '/__sw_runtime__.js', '/__signal__', '/__app__.js', '/missing']
+    for (let i = 0; i <= 16; i++) paths.push('/__mdx__/' + i + '.js')
+    for (const hasApp of [false, true]) {
+      for (let count = 0; count <= 16; count++) {
+        for (const path of paths) {
+          expect(classifyRoute('HEAD', path, count, hasApp)).toEqual(classifyRoute('GET', path, count, hasApp))
+        }
+        expect(classifyRoute('GET', '/__live__', count, hasApp)).toEqual({ kind: 'live' })
+        expect(classifyRoute('HEAD', '/__live__', count, hasApp)).toEqual({ kind: 'method_not_allowed' })
+      }
+    }
+  })
+
   it('serves only MDX indices below mdxCount', () => {
     expect(classifyRoute('GET', '/__mdx__/0.js', 2, false)).toEqual({ kind: 'mdx', index: 0 })
     expect(classifyRoute('GET', '/__mdx__/1.js', 2, false)).toEqual({ kind: 'mdx', index: 1 })
