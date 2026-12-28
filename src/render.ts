@@ -31,6 +31,7 @@ export async function* renderEvents(opts: RenderOptions): AsyncGenerator<RenderE
     host,
     port,
     title: opts.title,
+    onDiagnostic: opts.onDiagnostic,
   })
 
   type Reason = 'window' | 'signal' | 'timeout'

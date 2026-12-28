@@ -1,15 +1,10 @@
+import { createDiagnostics, type RequestTrace, type ServerDiagnostic } from './diagnostics.ts'
 import { compileMdx, extractTitle } from './bundle.ts'
 import { initialLiveness, livenessStep } from './liveness.ts'
 import { authorize, classifyRoute } from './route.ts'
 import {
-  LIMITS,
-  createToken,
-  displayHost,
-  isAllowedHost,
-  isAllowedOrigin,
-  isValidBindHost,
-  normalizeSignalName,
-  tokensEqual,
+  LIMITS, createToken, displayHost, isAllowedHost, isAllowedOrigin,
+  isValidBindHost, normalizeSignalName, tokensEqual,
 } from './security.ts'
 import { renderClient, renderShell, SW_RUNTIME_MODULE, SW_UI_MODULE } from './shell.ts'
 import { createSignalQueue, type Signal } from './signals.ts'
@@ -75,6 +70,7 @@ function refuse(reason: string, status: number): Response {
  * per-session token embedded in the shell. See `SAFETY.md`.
  */
 export async function startServer(opts: {
+  onDiagnostic?: ((record: ServerDiagnostic) => void) | undefined
   stdin?: string | undefined
   contentPaths?: string[] | undefined
   appPath?: string | undefined
@@ -87,14 +83,10 @@ export async function startServer(opts: {
 
   const sources: { source: string }[] = []
   if (opts.stdin) sources.push({ source: opts.stdin })
-  for (const p of opts.contentPaths ?? []) {
-    sources.push({ source: await readFile(p, 'utf8') })
-  }
+  for (const p of opts.contentPaths ?? []) sources.push({ source: await readFile(p, 'utf8') })
   if (sources.length === 0) throw new Error('No content provided — pipe MDX via stdin or pass --content')
 
-  const compiled = await Promise.all(
-    sources.map(async (s) => ({ ...s, js: await compileMdx(s.source) })),
-  )
+  const compiled = await Promise.all(sources.map(async (s) => ({ ...s, js: await compileMdx(s.source) })))
   const primary = sources.find(({ source }) => source.trim().length > 0)
   const title = opts.title ?? (primary && extractTitle(primary.source)) ?? 'smithers-webui'
 
@@ -105,12 +97,15 @@ export async function startServer(opts: {
   const clientJs = renderClient({ mdxCount: compiled.length, hasApp: appJs !== null })
 
   const queue = createSignalQueue()
+  const diagnostics = opts.onDiagnostic && createDiagnostics(opts.onDiagnostic, queue)
   let stopped = false
   let readers: (() => void)[] = []
 
   // Iterator reads wake on data or shutdown. The public signalReady method
   // keeps its narrower promise of waiting for actual data.
   function wakeReaders() {
+    // Admission is the only wake before shutdown. Sample depth before a reader can drain the queue.
+    if (!stopped) diagnostics?.signal()
     const woken = readers
     readers = []
     for (const wake of woken) wake()
@@ -150,39 +145,51 @@ export async function startServer(opts: {
     return respond('{"ok":true}', 'application/json')
   }
 
+  function handle(req: Request, srv: Bun.Server<undefined>, trace?: RequestTrace) {
+    const host = req.headers.get('host')
+    const hostOk = isAllowedHost(host, opts.host, port)
+    if (!hostOk) {
+      if (trace) trace.denial = 'bad_host'
+      return refuse('bad_host', 403)
+    }
+
+    const url = new URL(req.url)
+    const route = classifyRoute(req.method, url.pathname, compiled.length, appJs !== null)
+    if (trace) trace.route = route.kind
+    const given = route.kind === 'live' ? url.searchParams.get('t') : req.headers.get('x-smithers-token')
+    const verdict = authorize(
+      route.kind,
+      hostOk,
+      isAllowedOrigin(req.headers.get('origin'), host),
+      given !== null && tokensEqual(given, token),
+    )
+    if (verdict !== 'ok') {
+      if (trace) trace.denial = verdict
+      return refuse(verdict, 403)
+    }
+
+    if (route.kind === 'shell') return respond(html, 'text/html; charset=utf-8')
+    if (route.kind === 'client') return respond(clientJs, JS)
+    if (route.kind === 'ui') return respond(SW_UI_MODULE, JS)
+    if (route.kind === 'runtime') return respond(SW_RUNTIME_MODULE, JS)
+    if (route.kind === 'mdx') return respond(compiled[route.index]!.js, JS)
+    if (route.kind === 'app') return respond(appJs!, JS)
+    if (route.kind === 'signal') return receiveSignal(req)
+    if (route.kind === 'live') {
+      if (srv.upgrade(req)) return undefined
+      return refuse('upgrade required', 426)
+    }
+    if (route.kind === 'method_not_allowed') return refuse('method not allowed', 405)
+    return refuse('not found', 404)
+  }
+
   const server = Bun.serve({
     hostname: opts.host,
     port: opts.port,
     maxRequestBodySize: LIMITS.signalBodyBytes,
     fetch(req, srv) {
-      const host = req.headers.get('host')
-      const hostOk = isAllowedHost(host, opts.host, port)
-      if (!hostOk) return refuse('bad_host', 403)
-
-      const url = new URL(req.url)
-      const route = classifyRoute(req.method, url.pathname, compiled.length, appJs !== null)
-      const given = route.kind === 'live' ? url.searchParams.get('t') : req.headers.get('x-smithers-token')
-      const verdict = authorize(
-        route.kind,
-        hostOk,
-        isAllowedOrigin(req.headers.get('origin'), host),
-        given !== null && tokensEqual(given, token),
-      )
-      if (verdict !== 'ok') return refuse(verdict, 403)
-
-      if (route.kind === 'shell') return respond(html, 'text/html; charset=utf-8')
-      if (route.kind === 'client') return respond(clientJs, JS)
-      if (route.kind === 'ui') return respond(SW_UI_MODULE, JS)
-      if (route.kind === 'runtime') return respond(SW_RUNTIME_MODULE, JS)
-      if (route.kind === 'mdx') return respond(compiled[route.index]!.js, JS)
-      if (route.kind === 'app') return respond(appJs!, JS)
-      if (route.kind === 'signal') return receiveSignal(req)
-      if (route.kind === 'live') {
-        if (srv.upgrade(req)) return undefined
-        return refuse('upgrade required', 426)
-      }
-      if (route.kind === 'method_not_allowed') return refuse('method not allowed', 405)
-      return refuse('not found', 404)
+      if (!diagnostics) return handle(req, srv)
+      return diagnostics.request(trace => handle(req, srv, trace))
     },
     error() {
       return refuse('internal error', 500)
@@ -190,12 +197,14 @@ export async function startServer(opts: {
     websocket: {
       open() {
         onSocket('open')
+        diagnostics?.socket('open', liveness.live)
       },
       message() {
         // no-op — we just use ws as a liveness channel
       },
       close() {
         onSocket('close')
+        diagnostics?.socket('close', liveness.live)
       },
     },
   })
@@ -224,8 +233,10 @@ export async function startServer(opts: {
     token,
     stop: async () => {
       await server.stop(true)
+      if (stopped) return
       stopped = true
       wakeReaders()
+      diagnostics?.stop()
     },
     signals,
     drainSignals: queue.drain,

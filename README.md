@@ -151,6 +151,32 @@ By default the window title comes from the first nonblank document, reading stdi
 
 For library consumers, `closeAfterMs` starts when the server is ready. Aborting, timing out or closing the last connected window stops the listener even while the caller pauses between events. On resume, the stream delivers queued signals in order followed by one `closed` event.
 
+### Local server diagnostics
+
+Pass `onDiagnostic` to `startServer` or `renderEvents` to inspect a session in Bun. Omit it to disable diagnostics. The CLI, MCP and `RenderEvent` streams are unchanged. No extra endpoint, log file or exporter is installed.
+
+```ts
+import { startServer } from 'smithers-webui'
+
+const server = await startServer({
+  stdin: '# Plan', host: '127.0.0.1', port: 0,
+  onDiagnostic: record => console.log(record),
+})
+try {
+  await fetch(server.url + '/')
+} finally {
+  await server.stop()
+}
+```
+
+Expect a `request` record for `shell` with status `200`, then a `stopped` summary with `requests: 1`. The callback receives these `ServerDiagnostic` records:
+
+- `request` includes a per-server arrival ID, route kind, status, handler duration in milliseconds and a fixed failure reason when applicable. A successful WebSocket upgrade counts as `101`. Bun may reject oversized requests before the handler runs, so those responses are outside these counts.
+- `socket` reports the action (`open` or `close`) and current live socket count. If the browser launched but no socket opened, look for a `live` request with `bad_token` or `bad_origin` and reload the page at its original URL.
+- `stopped` counts requests, 4xx and 5xx responses, accepted signals and signals refused with `429` (`dropped`). If `peakQueued` reached `LIMITS.signalQueue` and drops occurred, drain signals more often and retry refused submissions.
+
+Records exclude URLs, headers, tokens, content, signal names and payloads, and exception text. Keep the callback quick. It runs inline, returned promises are not awaited and callback errors are ignored. Startup errors still reject the original call.
+
 ## Security model
 
 The server binds `127.0.0.1` by default and treats every other page in the user's browser as hostile. Full audit: [SAFETY.md](./SAFETY.md).

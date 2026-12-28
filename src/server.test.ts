@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { startServer, type ServerHandle } from './server.ts'
+import type { ServerDiagnostic } from './diagnostics.ts'
 import { LIMITS } from './security.ts'
 import { buildRequest, rawRequest } from '../test/raw.ts'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -346,7 +347,8 @@ describe('startServer: /__signal__', () => {
   })
 
   it('answers 429 once the queue is full and loses no accepted signal', async () => {
-    const s = await boot()
+    let last: ServerDiagnostic | undefined
+    const s = await boot({ onDiagnostic: record => { last = record } })
     let accepted = 0
     for (let i = 0; i < LIMITS.signalQueue + 5; i++) {
       const res = await fetch(`${s.url}/__signal__`, {
@@ -358,7 +360,12 @@ describe('startServer: /__signal__', () => {
       else expect(res.status).toBe(429)
     }
     expect(accepted).toBe(LIMITS.signalQueue)
+    expect(last).toMatchObject({ event: 'request', route: 'signal', status: 429, reason: 'signal queue full' })
     expect(s.drainSignals().map((x) => x.payload)).toEqual(Array.from({ length: LIMITS.signalQueue }, (_, i) => i))
+    await s.stop()
+    expect(last).toMatchObject({
+      event: 'stopped', requests: accepted + 5, accepted, peakQueued: accepted, dropped: 5, clientErrors: 5,
+    })
   })
 
   it('delivers signals through the async iterator in order', async () => {

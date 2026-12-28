@@ -1,3 +1,5 @@
+import type { ServerDiagnostic } from './diagnostics.ts'
+
 /**
  * Options accepted by the `render` command.
  *
@@ -6,6 +8,8 @@
  * already on disk). They can be combined; stdin is rendered first.
  */
 export type RenderOptions = {
+  /** Observe local request, socket and shutdown measurements separately from the render stream. */
+  onDiagnostic?: ((record: ServerDiagnostic) => void) | undefined
   /** Inline MDX source — typically read from stdin. Rendered first when both `stdin` and `content` are given. */
   stdin?: string | undefined
   /**

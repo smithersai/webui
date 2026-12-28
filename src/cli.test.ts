@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { constants } from 'node:fs'
 import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -175,17 +176,27 @@ describe('smithers-webui --mcp', () => {
 
   it('exits when the client disconnects before the page is served', async () => {
     const client = await connect()
-    // A FIFO holds startup open until the client is gone. `r+` never blocks this end, and opening it
-    // after the server has started keeps old Bun versions from passing the descriptor on.
+    // A nonblocking writer can open only after the server has reached readFile.
+    // Holding it open keeps startup pending while the MCP client disconnects.
     const dir = await mkdtemp(join(tmpdir(), 'smithers-webui-'))
     try {
       const path = join(dir, 'plan.mdx')
       expect(Bun.spawnSync(['mkfifo', path]).exitCode).toBe(0)
-      const fifo = await open(path, 'r+')
+      client.render(1, path)
+      const deadline = performance.now() + 5000
+      const openWriter = async () => {
+        for (;;) {
+          try {
+            return await open(path, constants.O_WRONLY | constants.O_NONBLOCK)
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENXIO' || performance.now() >= deadline) throw error
+            await Bun.sleep(10)
+          }
+        }
+      }
+      const fifo = await openWriter()
       try {
-        client.render(1, path)
         client.proc.stdin.end()
-        await Bun.sleep(250)
         await fifo.write('# Late plan\n')
       } finally {
         await fifo.close()

@@ -1,3 +1,4 @@
+export type { ServerDiagnostic } from './diagnostics.ts'
 export { renderEvents } from './render.ts'
 export { startServer } from './server.ts'
 export type { ServerHandle } from './server.ts'
