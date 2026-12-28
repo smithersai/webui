@@ -79,4 +79,28 @@ theorem tokensEqual_last_unit_example : tokensEqual [97, 98, 99] [97, 98, 100] =
 /-- Units that differ only above bit 8 (`a` vs U+0161) are still distinguished. -/
 theorem tokensEqual_high_bits_example : tokensEqual [97] [353] = false := by decide
 
+/-- Accumulation over equal-length prefixes composes with the remaining suffix. -/
+theorem ctAcc_append (a b as bs : List Nat) (acc : Nat) (h : a.length = b.length) :
+    ctAcc acc (a ++ as) (b ++ bs) = ctAcc (ctAcc acc a b) as bs := by
+  induction a generalizing b acc with
+  | nil =>
+      cases b with
+      | nil => rfl
+      | cons y bs => simp at h
+  | cons x as ih =>
+      cases b with
+      | nil => simp at h
+      | cons y bs =>
+          have htail : as.length = bs.length := by simpa using h
+          simpa [ctAcc] using ih bs (acc ||| (x ^^^ y)) htail
+
+/-- Token equality is symmetric. -/
+theorem tokensEqual_symm (a b : List Nat) : tokensEqual a b = tokensEqual b a := by
+  by_cases h : a = b
+  · subst b
+    rfl
+  · have hab : tokensEqual a b = false := tokensEqual_false_of_ne a b h
+    have hba : tokensEqual b a = false := tokensEqual_false_of_ne b a (Ne.symm h)
+    rw [hab, hba]
+
 end WebuiVerify.Token
