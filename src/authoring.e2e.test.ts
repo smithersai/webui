@@ -17,9 +17,12 @@ describe('offline document authoring from source to static page', () => {
     // The shell maps typography colors on .prose.sm-document itself.
     expect(html).toContain('<article class="prose sm-document max-w-none">')
     expect(html.match(/<tr>/g)).toHaveLength(4)
-    expect(html).toMatch(/<div [^>]*tabindex="-1"[^>]*><span [^>]*role="status"/i)
-    expect(html).toContain('max-sm:basis-full')
-    expect(html).toMatch(/<article[\s\S]*<table>[\s\S]*<\/article>[\s\S]*Awaiting approval[\s\S]*Reject[\s\S]*Approve/)
+    expect(html).toMatch(/<article[\s\S]*<table>[\s\S]*<\/article>/)
+    // At 640px with a 24px browser font, a longer error moved Reject under the pointer on Approve.
+    // Both buttons must precede the status, which gets a full line even above the mobile breakpoint.
+    expect(html).toMatch(/<div [^>]*tabindex="-1"[^>]*><button [^>]*>Reject<\/button>/i)
+    expect(html).toMatch(/>Reject<\/button><button [^>]*>Approve<\/button><span [^>]*role="status"/)
+    expect(html).toMatch(/<span [^>]* basis-full[ "][^>]*>Awaiting approval<\/span>/)
   })
 
   it('keeps the first plan active when the consumer receives multiple documents', async () => {

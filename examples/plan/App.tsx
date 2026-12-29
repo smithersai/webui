@@ -48,10 +48,10 @@ function Review({ labels, children }: { labels: Labels; children: ReactNode }) {
           {children}
         </article>
       </Card>
-      <div tabIndex={-1} ref={ref} className="flex flex-wrap items-center justify-end gap-3">
-        <Badge role="status" className="mr-auto max-sm:basis-full" {...labels[state]} />
+      <div tabIndex={-1} ref={ref} className="flex flex-wrap justify-center gap-3">
         {button('reject')}
         {button('approve')}
+        <Badge role="status" className="basis-full justify-center text-center max-sm:min-h-11" {...labels[state]} />
       </div>
     </>
   )

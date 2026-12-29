@@ -280,7 +280,7 @@ bun run test:run      # vitest run, under Bun
 bun run example:plan  # render plan.mdx with its interactive App.tsx layout
 ```
 
-In the example window, select **Reject** or **Approve**. Both buttons pause while the decision is sent. After the CLI prints a `signal` event named `reject` or `approve`, the buttons stay disabled. If delivery fails, the buttons stay together and keyboard focus returns to the attempted action for a retry unless you moved focus elsewhere. Close the window to stop the server.
+In the example window, select **Reject** or **Approve**. The status appears below the buttons so a longer message can wrap without moving either choice. Both buttons pause while the decision is sent. After the CLI prints a `signal` event named `reject` or `approve`, the buttons stay disabled. If delivery fails, the buttons stay together and keyboard focus returns to the attempted action for a retry unless you moved focus elsewhere. Close the window to stop the server.
 
 Verification needs `python3`, `z3`, and Lean 4 (`elan`) as well:
 
