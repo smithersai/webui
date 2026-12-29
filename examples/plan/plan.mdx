@@ -1,13 +1,13 @@
 export default function Layout({ Review, children }) {
   if (!Review) return children
   return <Review labels={{
-    waiting: 'Awaiting approval',
-    pending: 'Sending decision…',
-    approved: 'Approval sent',
-    rejected: 'Rejection sent',
-    error: 'Could not confirm delivery. Try again.',
-    reject: 'Reject',
-    approve: 'Approve',
+    waiting: { variant: 'warn', children: 'Awaiting approval' },
+    pending: { variant: 'info', children: 'Sending decision…' },
+    approved: { variant: 'success', children: 'Approval sent' },
+    rejected: { children: 'Rejection sent' },
+    error: { variant: 'error', children: 'Could not confirm delivery. Try again.' },
+    reject: { variant: 'secondary', children: 'Reject' },
+    approve: { children: 'Approve' },
   }}>{children}</Review>
 }
 

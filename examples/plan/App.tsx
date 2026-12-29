@@ -1,40 +1,46 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { Card, Button, Badge } from 'smithers-webui/ui'
 import { signal } from 'smithers-webui/runtime'
 
-const variants = {
-  waiting: 'warn',
-  pending: 'info',
-  approved: 'success',
-  rejected: 'neutral',
-  error: 'error',
-} as const
-
-type Status = keyof typeof variants
+type Status = 'waiting' | 'pending' | 'approved' | 'rejected' | 'error'
 type Decision = 'approve' | 'reject'
-type Labels = Record<Status | Decision, string>
+type Labels = Record<Status, Pick<ComponentProps<typeof Badge>, 'variant' | 'children'>> &
+  Record<Decision, Pick<ComponentProps<typeof Button>, 'variant' | 'children'>>
+type Target = { matches(selector: string): boolean; focus(): void }
+type Change = [Status, ((row: Target | null) => void)?]
 
 /** Accept one decision per mounted plan, reopening the controls only on failure. */
-export function createDecision(send: typeof signal, update: (status: Status) => void) {
+export function createDecision(send: typeof signal, set: (...next: Change) => void) {
   let locked = false
-  return async (choice: Decision) => {
+  return async (name: Decision, button?: Target & { parentElement: Target | null }) => {
     if (locked) return
     locked = true
-    update('pending')
+    // Hold focus on the row while the native button is disabled.
+    if (button?.matches(':focus')) button.parentElement?.focus()
+    set('pending')
     try {
-      await send(choice, {})
-      update(choice === 'approve' ? 'approved' : 'rejected')
+      await send(name, {})
+      set(name === 'approve' ? 'approved' : 'rejected')
     } catch {
       locked = false
-      update('error')
+      // The ref runs after React re-enables the buttons. Respect focus moved elsewhere.
+      set('error', (row) => {
+        if (row?.matches(':focus')) button?.focus()
+      })
     }
   }
 }
 
 function Review({ labels, children }: { labels: Labels; children: ReactNode }) {
-  const [status, setStatus] = useState<Status>('waiting')
-  const [decide] = useState(() => createDecision(signal, setStatus))
-  const disabled = status !== 'waiting' && status !== 'error'
+  const [[state, ref], set] = useState<Change>(['waiting'])
+  const [decide] = useState(() => createDecision(signal, (...next) => set(next)))
+  const button = (name: Decision) => (
+    <Button
+      {...labels[name]}
+      disabled={state !== 'waiting' && state !== 'error'}
+      onClick={(e) => decide(name, e.currentTarget)}
+    />
+  )
   return (
     <>
       <Card>
@@ -42,12 +48,10 @@ function Review({ labels, children }: { labels: Labels; children: ReactNode }) {
           {children}
         </article>
       </Card>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <Badge role="status" className="mr-auto" variant={variants[status]}>{labels[status]}</Badge>
-        <Button variant="secondary" disabled={disabled} onClick={() => decide('reject')}>
-          {labels.reject}
-        </Button>
-        <Button disabled={disabled} onClick={() => decide('approve')}>{labels.approve}</Button>
+      <div tabIndex={-1} ref={ref} className="flex flex-wrap items-center justify-end gap-3">
+        <Badge role="status" className="mr-auto max-sm:basis-full" {...labels[state]} />
+        {button('reject')}
+        {button('approve')}
       </div>
     </>
   )
@@ -56,8 +60,7 @@ function Review({ labels, children }: { labels: Labels; children: ReactNode }) {
 type Mdx = ComponentType<{ Review: typeof Review }>
 
 /** Render the first document and let the plan supply its own decision labels. */
-export default function App({ mdx }: { mdx: Mdx[] }) {
-  const Plan = mdx[0]
+export default function App({ mdx: [Plan] }: { mdx: Mdx[] }) {
   return (
     <main className="sm-document mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-12">
       {Plan ? <Plan Review={Review} /> : null}

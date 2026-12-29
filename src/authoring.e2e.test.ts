@@ -17,6 +17,8 @@ describe('offline document authoring from source to static page', () => {
     // The shell maps typography colors on .prose.sm-document itself.
     expect(html).toContain('<article class="prose sm-document max-w-none">')
     expect(html.match(/<tr>/g)).toHaveLength(4)
+    expect(html).toMatch(/<div [^>]*tabindex="-1"[^>]*><span [^>]*role="status"/i)
+    expect(html).toContain('max-sm:basis-full')
     expect(html).toMatch(/<article[\s\S]*<table>[\s\S]*<\/article>[\s\S]*Awaiting approval[\s\S]*Reject[\s\S]*Approve/)
   })
 
@@ -58,6 +60,28 @@ describe('offline document authoring from source to static page', () => {
     await decide('reject')
     await decide('approve')
     expect(states).toEqual(['pending', 'error', 'pending', 'approved'])
+  })
+
+  it.each(['approve', 'reject'] as const)('restores %s on failure unless focus moved', async (choice) => {
+    let active: string = choice
+    const target = (name: string) => ({
+      matches: (selector: string) => selector === ':focus' && active === name,
+      focus: () => { active = name },
+    })
+    const row = target('row')
+    const button = { ...target(choice), parentElement: row }
+    const decide = createDecision(async () => { throw new Error('HTTP 503') }, (_, retry) => retry?.(row))
+    const first = decide(choice, button)
+    expect(active).toBe('row')
+    await first
+    expect(active).toBe(choice)
+
+    const second = decide(choice, button)
+    active = 'elsewhere'
+    await second
+    expect(active).toBe('elsewhere')
+    await decide(choice, button)
+    expect(active).toBe('elsewhere')
   })
 
   it('loads UI primitives through the published import path in authored MDX', async () => {

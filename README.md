@@ -144,7 +144,7 @@ The server delivers a single JavaScript module for the layout. If Bun emits a st
 By default the window title comes from the first nonblank document, reading stdin before files. Only a nonempty `#` heading at the start of a line outside a code fence counts. The closing fence must use the same marker, be at least as long as the opener and have only spaces or tabs after it. If the document has no such heading, the title is `smithers-webui`. Use `--title` to override it.
 
 - **Key `render` flags:** `--content <path>`, `--app <layout.tsx>`, `--port <n>` (default `0`), `--host <addr>` (default `127.0.0.1`), `--no-open`, `--browser <chrome|edge|brave|firefox|default>`, `--window-size <WxH>` (default `1100x800`), `--title <text>`.
-- **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`). The typed components and MDX renderer share the same styles. Buttons use a visible keyboard outline, respect reduced motion, and keep disabled states visually distinct.
+- **MDX component imports (`smithers-webui/ui`):** `Button` (`primary` | `secondary` | `ghost`), `Card`, `Badge` (`info` | `success` | `warn` | `error` | `neutral`). The typed components and MDX renderer share the same styles and respect the native `hidden` attribute. Buttons use a visible keyboard outline, respect reduced motion, and keep disabled states visually distinct.
 - **Browser-to-agent signals (`smithers-webui/runtime`):** `signal(name, payload?)` posts user choices back into the `render` event stream. It returns a promise. Catch a rejected promise to handle payload serialization errors, failed requests or refused signals.
 - **Server signal iterator** — After `await server.stop()`, `server.signals` delivers remaining buffered signals in order and ends. Concurrent readers share the queue. Each signal goes to one reader.
 - **Library exports (`smithers-webui`):** `renderEvents`, `startServer`, `resolveBrowserCommand`, `compileMdx`, `extractTitle`, plus the pure security core the server is built from: `classifyRoute`, `parseIndex`, `authorize`, `livenessStep`, `createSignalQueue`, `escapeHtml`, `createToken`, `tokensEqual`, `isAllowedHost`, `isAllowedOrigin`, `displayHost`, `isValidBindHost`, `parseWindowSize`, `normalizeSignalName`, and `LIMITS`.
@@ -280,7 +280,7 @@ bun run test:run      # vitest run, under Bun
 bun run example:plan  # render plan.mdx with its interactive App.tsx layout
 ```
 
-In the example window, select **Reject** or **Approve**. Both buttons pause while the decision is sent. After the CLI prints a `signal` event named `reject` or `approve`, the buttons stay disabled. If delivery fails, the page offers a retry. Close the window to stop the server.
+In the example window, select **Reject** or **Approve**. Both buttons pause while the decision is sent. After the CLI prints a `signal` event named `reject` or `approve`, the buttons stay disabled. If delivery fails, the buttons stay together and keyboard focus returns to the attempted action for a retry unless you moved focus elsewhere. Close the window to stop the server.
 
 Verification needs `python3`, `z3`, and Lean 4 (`elan`) as well:
 

@@ -48,6 +48,19 @@ describe('ui components', () => {
     expect(renderToStaticMarkup(createElement(Badge, null, 'n'))).toContain('text-[color:var(--sm-muted)]')
   })
 
+  it('keeps the native hidden attribute in control of Button and Badge display', () => {
+    for (const components of [{ Button, Badge }, loadServed()]) {
+      for (const name of ['Button', 'Badge'] as const) {
+        const Component = components[name] as Component
+        const { classes, rest } = shape(createElement(Component, { hidden: true }, 'Draft'))
+        expect(rest).toContain(' hidden=""')
+        expect(classes).not.toContain('inline-flex')
+        expect(classes).toContain('[:where(&amp;:not([hidden]))]:inline-flex')
+        expect(shape(createElement(Component, { hidden: false })).rest).not.toContain(' hidden=')
+      }
+    }
+  })
+
   it('escapes children and attribute values', () => {
     const html = renderToStaticMarkup(createElement(Badge, { title: '"><script>' }, '<img src=x onerror=alert(1)>'))
     expect(html).not.toContain('<script>')
