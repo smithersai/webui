@@ -69,7 +69,11 @@ describe('offline document authoring from source to static page', () => {
     let active: string = choice
     const target = (name: string) => ({
       matches: (selector: string) => selector === ':focus' && active === name,
-      focus: () => { active = name },
+      focus: (options?: FocusOptions) => {
+        // Scrolling the row into view would move the buttons under the pointer.
+        expect(options?.preventScroll).toBe(true)
+        active = name
+      },
     })
     const row = target('row')
     const button = { ...target(choice), parentElement: row }
