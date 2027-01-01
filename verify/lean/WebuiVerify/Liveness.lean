@@ -129,6 +129,109 @@ theorem live_le_opens : ∀ (es : List Event) (s : State), (run s es).live ≤ s
       show (run (step s .cls) es).live ≤ s.live + opens es
       omega
 
+/-- Opens minus closes, without clamping unmatched closes. -/
+def balance (es : List Event) : Int := 2 * (opens es : Int) - es.length
+
+/-- Starting with windows already open adds one more candidate to the
+    suffix bounds: the starting count plus the balance of the whole trace. -/
+theorem live_bound (es : List Event) (s : State) (n : Nat) :
+    (run s es).live ≤ n ↔ (s.live : Int) + balance es ≤ n ∧
+      ∀ tail, tail <:+ es → balance tail ≤ n := by
+  induction es generalizing s with
+  | nil => simp [run, balance, opens]
+  | cons e es ih =>
+    change (run (step s e) es).live ≤ n ↔ _
+    rw [ih]
+    simp only [List.suffix_cons_iff, or_imp, forall_and, forall_eq]
+    constructor
+    · rintro ⟨h, tails⟩
+      refine ⟨?_, ?_, tails⟩ <;> cases e <;>
+        simp only [step, balance, opens, List.length_cons] at h ⊢ <;> omega
+    · rintro ⟨h, _, tails⟩
+      have whole := tails es (List.suffix_refl es)
+      refine ⟨?_, tails⟩
+      cases e <;> simp only [step, balance, opens, List.length_cons] at h whole ⊢ <;> omega
+
+/-- The live count is exactly the largest suffix balance. The empty suffix
+    contributes zero, even when there are more closes than opens. -/
+theorem live_le_iff (es : List Event) (n : Nat) :
+    (run init es).live ≤ n ↔ ∀ tail, tail <:+ es → balance tail ≤ n := by
+  rw [live_bound]
+  exact ⟨And.right, fun h => ⟨by simpa [init] using h es (List.suffix_refl es), h⟩⟩
+
+/-- The ever flag records whether an open occurred before or during this trace. -/
+theorem ever_iff (es : List Event) (s : State) :
+    (run s es).ever = true ↔ s.ever = true ∨ .opn ∈ es := by
+  induction es generalizing s with
+  | nil => simp [run]
+  | cons e es ih =>
+    change (run (step s e) es).ever = true ↔ _
+    rw [ih]
+    cases e <;> simp [step]
+
+/-- Once a window has opened, returning to zero implies closure. -/
+theorem empty_after_open (es : List Event) (s : State)
+    (h : s.ever = true → s.live = 0 → s.closed = true) :
+    (run s es).ever = true → (run s es).live = 0 → (run s es).closed = true := by
+  induction es generalizing s with
+  | nil => exact h
+  | cons e es ih =>
+    apply ih (step s e)
+    cases e <;> simp [step]
+    intro he hl
+    simp [he, hl]
+
+/-- On reachable states the server's first closure notification requires
+    exactly one live window before the close. A redundant close cannot fire it. -/
+theorem first_close_iff (es : List Event) (e : Event) (h : (run init es).closed = false) :
+    (step (run init es) e).closed = true ↔ e = .cls ∧ (run init es).live = 1 := by
+  constructor
+  · intro fires
+    obtain ⟨event, he, _, bound⟩ := closed_fires _ e h fires
+    have nonzero : (run init es).live ≠ 0 := by
+      intro zero
+      have hc := empty_after_open es init (by simp [init]) he zero
+      simp [h] at hc
+    exact ⟨event, by omega⟩
+  · rintro ⟨rfl, one⟩
+    refine last_window_closes _ ?_ (by omega)
+    cases he : (run init es).ever with
+    | true => rfl
+    | false =>
+      have zero := (inv_reachable es).2 he
+      omega
+
+/-- If closure occurred during this trace, some prefix ended with a
+    previously occupied session empty, even if later events reopened it. -/
+theorem closed_witness (es : List Event) (s : State) (start : s.closed = false)
+    (finish : (run s es).closed = true) :
+    ∃ pre, pre <+: es ∧ (run s pre).ever = true ∧ (run s pre).live = 0 := by
+  induction es generalizing s with
+  | nil => simp [run, start] at finish
+  | cons e es ih =>
+    cases h : (step s e).closed with
+    | true =>
+      obtain ⟨_, he, hl, _⟩ := closed_fires s e start h
+      exact ⟨[e], List.prefix_append [e] es, ever_step_mono s e he, hl⟩
+    | false =>
+      obtain ⟨pre, ⟨rest, rfl⟩, he, hl⟩ := ih (step s e) h finish
+      exact ⟨e :: pre, List.prefix_append (e :: pre) rest, he, hl⟩
+
+/-- An event-only criterion for closure: some prefix contains an open
+    and has no suffix with more opens than closes. -/
+theorem closed_iff (es : List Event) :
+    (run init es).closed = true ↔
+      ∃ pre, pre <+: es ∧ .opn ∈ pre ∧ ∀ tail, tail <:+ pre → balance tail ≤ 0 := by
+  constructor
+  · intro h
+    obtain ⟨pre, hp, he, hl⟩ := closed_witness es init rfl h
+    refine ⟨pre, hp, by simpa [ever_iff, init] using he, ?_⟩
+    simpa using (live_le_iff pre 0).mp (by omega)
+  · rintro ⟨pre, ⟨rest, rfl⟩, he, tails⟩
+    have hl := (live_le_iff pre 0).mpr (by simpa using tails)
+    have hc := empty_after_open pre init (by simp [init]) ((ever_iff pre init).mpr (.inr he)) (by omega)
+    simpa only [run, List.foldl_append] using closed_run_mono rest (run init pre) hc
+
 /-- One window opens and closes: the session ends. -/
 theorem single_window_example : run init [.opn, .cls] = ⟨0, true, true⟩ := by decide
 
