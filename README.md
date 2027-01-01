@@ -313,7 +313,9 @@ MIT
 
 ## Tested behavior
 
-The [window lifecycle tests](src/liveness.test.ts) verify that closing one of several windows keeps the session open. Closing the last one sets the closed flag. A disconnect before the first connection has no effect.
+To move a session to a new window, open the replacement before closing the last connected window. Once the last window disconnects, the session stays marked closed even if another window connects. A disconnect before the first connection has no effect.
+
+The [window lifecycle tests](src/liveness.test.ts) check every sequence of up to 12 opens and closes. They also compare two handoffs involving 256 windows. Only the handoff with an overlapping connection keeps the session open.
 
 Run the linked tests from the repository root after installing dependencies.
 
