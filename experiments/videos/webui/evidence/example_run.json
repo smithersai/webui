@@ -1,0 +1,136 @@
+{
+  "bun": "1.4.5",
+  "chrome": "Google Chrome for Testing 159.0.8154.112",
+  "cdn": "esm.sh answered from node_modules; Tailwind CDN script empty",
+  "mdx": "import { Button, Card } from 'smithers-webui/ui'\nimport { signal } from 'smithers-webui/runtime'\n\n# Run the migration?\n\n<Card>\n  - Tables affected: `sessions`, `users`\n  - Estimated downtime: **30 seconds**\n  - Rollback: drop the new columns\n\n  <div className=\"mt-4 flex gap-2\">\n    <Button variant=\"secondary\" onClick={() => signal('reject', {})}>Cancel</Button>\n    <Button onClick={() => signal('approve', {})}>Run it</Button>\n  </div>\n</Card>\n",
+  "lines": [
+    {
+      "at": 234.77,
+      "line": {
+        "type": "chunk",
+        "data": {
+          "event": "served",
+          "url": "http://127.0.0.1:40857",
+          "port": 40857
+        }
+      }
+    },
+    {
+      "at": 966.07,
+      "line": {
+        "type": "chunk",
+        "data": {
+          "event": "signal",
+          "name": "approve",
+          "payload": {}
+        }
+      }
+    },
+    {
+      "at": 1177.54,
+      "line": {
+        "type": "chunk",
+        "data": {
+          "event": "closed",
+          "reason": "window"
+        }
+      }
+    },
+    {
+      "at": 1177.56,
+      "line": {
+        "type": "done",
+        "ok": true,
+        "meta": {
+          "command": "render",
+          "duration": "1014ms"
+        }
+      }
+    }
+  ],
+  "refused": {
+    "status": 403,
+    "body": "bad_token"
+  },
+  "page": [
+    {
+      "at": 615.26,
+      "method": "GET",
+      "path": "/",
+      "status": 200
+    },
+    {
+      "at": 676.63,
+      "method": "GET",
+      "path": "/__client__.js",
+      "status": 200
+    },
+    {
+      "at": 710.5,
+      "method": "GET",
+      "path": "/__mdx__/0.js",
+      "status": 200
+    },
+    {
+      "at": 761.93,
+      "method": "GET",
+      "path": "/__sw_ui__.js",
+      "status": 200
+    },
+    {
+      "at": 761.95,
+      "method": "GET",
+      "path": "/__sw_runtime__.js",
+      "status": 200
+    },
+    {
+      "at": 816.26,
+      "method": "WS",
+      "path": "/__live__",
+      "status": 101
+    },
+    {
+      "at": 876.04,
+      "method": "GET",
+      "path": "/favicon.ico",
+      "status": 404
+    },
+    {
+      "at": 961.27,
+      "method": "POST",
+      "path": "/__signal__",
+      "status": 200
+    }
+  ],
+  "dom": {
+    "title": "Run the migration?",
+    "h1": "Run the migration?",
+    "items": [
+      "Tables affected: sessions, users",
+      "Estimated downtime: 30 seconds",
+      "Rollback: drop the new columns"
+    ],
+    "buttons": [
+      "Cancel",
+      "Run it"
+    ]
+  },
+  "times_ms": {
+    "rendered": 872.24,
+    "clicked": 949.97,
+    "window_closed": 1167.2
+  },
+  "exitCode": 0,
+  "problems": [],
+  "checks": {
+    "served_on_loopback": true,
+    "heading_rendered": true,
+    "two_buttons": true,
+    "forged_post_refused": true,
+    "exactly_one_signal": true,
+    "signal_is_approve": true,
+    "closed_by_window": true,
+    "exit_zero": true,
+    "no_page_errors": true
+  }
+}

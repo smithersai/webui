@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.500
+You click a button in a page. A line appears in a terminal. What happened in between?
+
+2
+00:00:05.500 --> 00:00:10.583
+The click travels through eight named parts, from page script to printed line.
+
+3
+00:00:10.583 --> 00:00:15.750
+The page first fetches its script, the compiled document and two small modules.
+
+4
+00:00:15.750 --> 00:00:20.000
+Then it opens a WebSocket. Later, the click sends a single POST.
+
+5
+00:00:20.000 --> 00:00:23.792
+That POST carries the signal's name and payload as JSON.
+
+6
+00:00:23.792 --> 00:00:27.875
+It also carries a secret token that only this page was given.
+
+7
+00:00:27.875 --> 00:00:32.958
+The server checks the Host, the Origin and the token before it reads the body.
+
+8
+00:00:32.958 --> 00:00:37.417
+We sent the same signal without a token. It was refused with a 403.
+
+9
+00:00:37.417 --> 00:00:41.792
+An accepted signal joins a queue, and the waiting reader wakes up.
+
+10
+00:00:41.792 --> 00:00:46.958
+The queue is capped, so a runaway page gets an error instead of filling memory.
+
+11
+00:00:46.958 --> 00:00:52.000
+The event loop takes everything from the queue and yields it, one event each.
+
+12
+00:00:52.000 --> 00:00:55.458
+Only then does it ask whether the session is over.
+
+13
+00:00:55.458 --> 00:01:00.625
+How does it know? Each open page holds a WebSocket, and the server counts them.
+
+14
+00:01:00.625 --> 00:01:04.833
+When the count returns to zero, the session is closed for good.
+
+15
+00:01:04.833 --> 00:01:09.167
+Posting a signal and reading it back took 0.096 ms at the median.
+
+16
+00:01:09.167 --> 00:01:13.250
+Starting the command line takes over a thousand times longer.
+
+17
+00:01:13.250 --> 00:01:19.292
+The tests, solver proofs and safety audit pass on this commit. We did not run the Lean proofs.
+
+18
+00:01:19.292 --> 00:01:24.833
+So: a token, a gate, a queue and a loop turn one click into one line.

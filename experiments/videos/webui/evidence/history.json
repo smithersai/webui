@@ -1,0 +1,102 @@
+{
+  "url": "https://github.com/smithersai/webui",
+  "method": "line counts per commit: src/ without *.test.*, src/ *.test.*, and .lean/.smt2/.ts/.py under verify/, fuzz/, bench/",
+  "commits": [
+    {
+      "sha": "b823040f214f67499a2a0e8d5c6ee7479979768b",
+      "date": "2026-05-09",
+      "version": "0.0.0",
+      "source": 713,
+      "tests": 185,
+      "verification": 0
+    },
+    {
+      "sha": "43c22c371da0c473cd076eba2001d974f9489e03",
+      "date": "2026-05-10",
+      "version": "0.0.0",
+      "source": 713,
+      "tests": 185,
+      "verification": 0
+    },
+    {
+      "sha": "d1f97d641f72fc8052aff6ba342a905379929b71",
+      "date": "2026-05-10",
+      "version": "0.1.0",
+      "source": 714,
+      "tests": 185,
+      "verification": 0
+    },
+    {
+      "sha": "b53cf1ffad6759e359872086cacb25b90604b8b7",
+      "date": "2026-12-05",
+      "version": "0.1.0",
+      "source": 714,
+      "tests": 185,
+      "verification": 0
+    },
+    {
+      "sha": "4dd349d871ed962054caace8ec1177627a5eb932",
+      "date": "2026-12-06",
+      "version": "0.1.0",
+      "source": 1272,
+      "tests": 1495,
+      "verification": 7945
+    },
+    {
+      "sha": "fe2db9835abc13b161e508692ca2f8afedfbc333",
+      "date": "2026-12-05",
+      "version": "0.1.0",
+      "source": 1272,
+      "tests": 1548,
+      "verification": 7945
+    },
+    {
+      "sha": "11180d181471e29e28746e58f978b59f8432ddad",
+      "date": "2026-12-16",
+      "version": "0.1.0",
+      "source": 1272,
+      "tests": 1548,
+      "verification": 7945
+    },
+    {
+      "sha": "b2e6915c3a20cc031e1d3fa9c0092b4d60879f9f",
+      "date": "2026-12-18",
+      "version": "0.1.0",
+      "source": 1262,
+      "tests": 1564,
+      "verification": 7945
+    },
+    {
+      "sha": "07e1e7eb7219e0f99573e4fd3e4a580678264782",
+      "date": "2026-12-18",
+      "version": "0.1.1",
+      "source": 1262,
+      "tests": 1564,
+      "verification": 7945
+    },
+    {
+      "sha": "353fb881f7a69cabe609917cc7d60722f8b1da8a",
+      "date": "2026-12-18",
+      "version": "0.1.1",
+      "source": 1262,
+      "tests": 1564,
+      "verification": 7945
+    },
+    {
+      "sha": "1aa7b8f7281aa960e6f212b9e18379d32915131a",
+      "date": "2026-12-18",
+      "version": "0.1.1",
+      "source": 1368,
+      "tests": 1602,
+      "verification": 7945
+    },
+    {
+      "sha": "2874d52497dae7ae7b310ef4c027b4d6e2dd00b2",
+      "date": "2026-12-18",
+      "version": "0.1.1",
+      "source": 1362,
+      "tests": 1606,
+      "verification": 7945
+    }
+  ]
+}

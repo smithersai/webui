@@ -1,0 +1,81 @@
+{
+  "client": {
+    "path": "src/shell.ts",
+    "start": 157,
+    "lines": [
+      "window.__smithers_signal__ = function (name, payload) {",
+      "  return fetch('/__signal__', {",
+      "    method: 'POST',",
+      "    headers: { 'content-type': 'application/json', 'x-smithers-token': token },",
+      "    body: JSON.stringify({ name, payload }),",
+      "  }).then((res) => {",
+      "    if (!res.ok) throw new Error('signal was not accepted: HTTP ' + res.status)",
+      "    return res",
+      "  })"
+    ]
+  },
+  "verdict": {
+    "path": "src/server.ts",
+    "start": 149,
+    "lines": [
+      "      const verdict = authorize(",
+      "        route.kind,",
+      "        hostOk,",
+      "        isAllowedOrigin(req.headers.get('origin'), host),",
+      "        given !== null && tokensEqual(given, token),",
+      "      )",
+      "      if (verdict !== 'ok') return refuse(verdict, 403)"
+    ]
+  },
+  "authorize": {
+    "path": "src/route.ts",
+    "start": 80,
+    "lines": [
+      "export function authorize(kind: Route['kind'], hostOk: boolean, originOk: boolean, tokenOk: boolean): Verdict {",
+      "  if (!hostOk) return 'bad_host'",
+      "  if (kind !== 'signal' && kind !== 'live') return 'ok'",
+      "  if (!originOk) return 'bad_origin'",
+      "  return tokenOk ? 'ok' : 'bad_token'",
+      "}"
+    ]
+  },
+  "push": {
+    "path": "src/signals.ts",
+    "start": 34,
+    "lines": [
+      "  function push(s: Signal): boolean {",
+      "    if (items.length >= capacity) {",
+      "      refused += 1",
+      "      return false",
+      "    }",
+      "    items.push(s)",
+      "    const woken = waiters",
+      "    waiters = []",
+      "    for (const fn of woken) fn()",
+      "    return true",
+      "  }"
+    ]
+  },
+  "pump": {
+    "path": "src/render.ts",
+    "start": 88,
+    "lines": [
+      "    for (;;) {",
+      "      for (const s of server.drainSignals()) yield { event: 'signal', name: s.name, payload: s.payload }",
+      "      if (end.reason !== undefined) break",
+      "      await Promise.race([server.signalReady(), ended])",
+      "    }"
+    ]
+  },
+  "liveness": {
+    "path": "src/liveness.ts",
+    "start": 17,
+    "lines": [
+      "export function livenessStep(s: Liveness, e: 'open' | 'close'): Liveness {",
+      "  if (e === 'open') return { live: s.live + 1, ever: true, closed: s.closed }",
+      "  const live = s.live > 0 ? s.live - 1 : 0",
+      "  return { live, ever: s.ever, closed: s.closed || (s.ever && live === 0) }",
+      "}"
+    ]
+  }
+}
