@@ -1,0 +1,57 @@
+import { Badge, Button, Card } from 'smithers-webui/ui'
+import { signal } from 'smithers-webui/runtime'
+
+# Move sessions to Postgres
+
+Sessions live in Redis today. A failover last month signed out 4,100 people. This plan moves them to Postgres in three phases.
+
+## Cost
+
+The extra week of Redis is the only new spend.
+
+## Phases
+
+| Phase | What changes | Effort | Risk |
+| ----- | ------------ | ------ | ---- |
+| 1 | Extract the session store behind one interface | 1 day | <Badge variant="success">low</Badge> |
+| 2 | Write to both stores, read from Redis | 2 days | <Badge variant="success">low</Badge> |
+| 3 | Read from Postgres, keep Redis for 7 days | 2 days | <Badge variant="success">low</Badge> |
+
+<Card>
+  ## Phase 2 in detail
+
+  Each login writes one row. The write adds about 3 ms to a login at current load.
+
+  - Backfill runs in batches of 500
+  - The feature flag is `sessions_dual_write`
+</Card>
+
+## Rollback
+
+Turn the flag off. Redis still holds every session for 7 days after phase 3 ends.
+
+## Risks
+
+1. The backfill could slow logins. It pauses when p95 passes 250 ms.
+2. Running both stores for a week costs about $40.
+
+## Checks before each phase
+
+```sh
+bun run test:sessions
+psql -c 'select count(*) from sessions'
+```
+
+## Not included
+
+- Rotating the signing key
+- Two-factor sign-in
+
+<Card>
+  Approve to start phase 1 today.
+
+  <div className="mt-4 flex gap-3">
+    <Button variant="secondary" onClick={() => signal('reject', {})}>Ask for changes</Button>
+    <Button onClick={() => signal('approve', { start: 'phase-1' })}>Approve plan</Button>
+  </div>
+</Card>
